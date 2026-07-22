@@ -1,0 +1,37 @@
+# Registro de decisiones arquitectónicas
+
+Formato: decisión, alternativas consideradas, motivo, fase en que se tomó.
+
+## D1 — SQLite en desarrollo, PostgreSQL en Docker Compose
+
+**Alternativas**: solo PostgreSQL (requiere Docker siempre); solo SQLite (no escala a uso continuo con escrituras concurrentes de ingesta + lecturas de la API).
+**Motivo**: la sección 50 exige poder ejecutar sin depender obligatoriamente de un proveedor de pago, y la sección 12 sugiere SQLite para inicio local sencillo. SQLAlchemy 2 async + Alembic funcionan igual sobre ambos motores porque no se usa SQL específico de un dialecto en el código de aplicación.
+**Fase**: 1.
+
+## D2 — `pyproject.toml`/`package.json` dentro de cada subproyecto, no en la raíz
+
+**Alternativas**: estructura exacta de la sección 11, con archivos también en la raíz.
+**Motivo**: cada subproyecto es instalable/ejecutable de forma independiente (`pip install -e backend`, `npm install` en `frontend/`); un `pyproject.toml` raíz habría quedado vacío o duplicado. Se documenta explícitamente como la mejora permitida por la propia sección 11.
+**Fase**: 1.
+
+## D3 — `ReadOnlyHttpClient` como envoltorio que no implementa verbos de escritura
+
+**Alternativas**: usar `httpx.AsyncClient` directamente y confiar en revisión de código; usar un decorador que intercepte verbos prohibidos.
+**Motivo**: la sección 4.1 pide una protección técnica, no solo una convención. Al no definir los métodos `post`/`put`/`patch`/`delete`/`request` en la clase, un error de copiar/pegar no puede ejecutar una escritura por accidente; `__getattr__` lanza `ReadOnlyViolationError` explícitamente para esos nombres en vez de fallar con un `AttributeError` genérico, lo que deja constancia clara del motivo si alguien lo intenta.
+**Fase**: 1.
+
+## D4 — Diccionario central de textos en un módulo por lado (backend y frontend)
+
+**Alternativas**: un único paquete de i18n compartido entre backend y frontend (p. ej. vía JSON compilado en ambos lados).
+**Motivo**: por ahora el backend no envía prácticamente texto libre al frontend (los endpoints de fase 1 son de estado técnico); cuando `DecisionPresentationService` exista (fase 6), el backend será la única fuente de texto de decisión y el diccionario del frontend se limitará a textos puramente de interfaz (encabezados, aviso de riesgo, mensajes de carga/error). Introducir una dependencia compartida ahora sería especular sobre una necesidad que no existe todavía.
+**Fase**: 1. Revisar en fase 6.
+
+## D5 — APScheduler en vez de Celery/Redis para tareas periódicas
+
+**Motivo**: la sección 12 permite "un planificador sencillo, solo si realmente se necesita"; una aplicación de un solo usuario no justifica la complejidad operativa de un broker de mensajes. Se reevaluará si el volumen de ingesta lo exige.
+**Fase**: decisión registrada en fase 1, se implementa en fase 4.
+
+## D6 — Licencia MIT
+
+**Motivo**: proyecto personal sin restricciones de licencia impuestas por el usuario; MIT es la opción menos restrictiva y más estándar para este tipo de herramienta.
+**Fase**: 1.

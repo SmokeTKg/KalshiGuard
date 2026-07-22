@@ -1,0 +1,71 @@
+# Plan de implementación — KalshiGuard
+
+Estado del repositorio al iniciar: vacío (sin archivos previos). Este documento se actualizará al final de cada fase con lo realmente completado, lo pendiente y las decisiones tomadas.
+
+## 0. Alcance y advertencia de tamaño
+
+Esta especificación (el "megaprompt") describe un sistema completo de grado producción: ingesta en tiempo real de dos proveedores externos, un intérprete semántico de reglas de mercado, un pipeline de features con más de 60 variables, modelos calibrados con validación walk-forward, un registro campeón/retador, detección de deriva, un servicio de presentación que aísla toda la lógica del frontend, una interfaz 100% en español con pruebas de idioma y de solo-lectura, Docker, CI, y ~25 documentos.
+
+Esto no es construible de forma completa y verificada en una sola sesión. Se construye por fases, en el orden indicado en la sección 68 del megaprompt, y cada fase deja el repositorio en un estado ejecutable y probado antes de avanzar. No se simulan integraciones reales: cuando una fase depende de una API externa no verificada todavía, el estado se marca explícitamente como "implementado, no verificado contra producción" en vez de afirmarse como funcional.
+
+## 1. Decisiones arquitectónicas iniciales
+
+| Decisión | Elección | Motivo |
+|---|---|---|
+| Backend | Python 3.12 + FastAPI + Uvicorn | Disponible en el entorno (3.12.10 verificado). Async nativo para clientes HTTP/WS. |
+| ORM | SQLAlchemy 2 (async) + Alembic | Migraciones versionadas, tipado moderno. |
+| Base de datos | SQLite por defecto en desarrollo local, PostgreSQL vía Docker Compose para uso continuo | Cumple sección 50 ("no depender obligatoriamente de un proveedor de pago"), permite arrancar sin Docker. |
+| Frontend | React + TypeScript estricto + Vite | Node 24 / npm 11 verificados en el entorno. |
+| Estado de servidor en frontend | TanStack Query | Estándar para polling/cache de la API interna. |
+| Empaquetado backend | `backend/pyproject.toml` (no en la raíz) | Cada subproyecto es autocontenido; se documenta como desviación permitida por la sección 11 ("puedes mejorar la estructura si existe justificación clara"). |
+| Empaquetado frontend | `frontend/package.json` (no en la raíz) | Igual razón. |
+| Gestor de tareas periódicas | APScheduler embebido en un proceso worker separado | Suficiente para el volumen esperado; evita la complejidad operativa de Celery/Redis en una app de un solo usuario. Reevaluar si el volumen lo exige. |
+| Licencia | MIT | Proyecto personal, sin dependencias de licencia impuestas por el usuario. |
+| Idioma del código | Identificadores técnicos en inglés, textos de usuario en español vía diccionario central (sección 34). | Mantenibilidad sin filtrar inglés a la interfaz. |
+
+## 2. Aclaración sobre credenciales
+
+Kalshi expone endpoints públicos de solo lectura (mercados, libro de órdenes, velas) sin necesidad de una cuenta autenticada para los datos de mercado agregados; esto se verificará contra la documentación oficial vigente antes de implementar `clients/kalshi_client.py` (fase 3) y se documentará la fecha de verificación en `docs/FUENTES_DE_DATOS.md`. Si en la verificación resultara que un endpoint necesario exige autenticación, se usará únicamente una clave de API de **solo lectura** proporcionada por el usuario a través de variables de entorno — nunca una clave de ejecución de órdenes — y se documentará explícitamente. No se solicitará ni se manejará ninguna clave privada de trading.
+
+## 3. Fases (sección 68 del megaprompt)
+
+Cada fase termina con: verificación ejecutable, actualización de este documento, y un resumen en la conversación.
+
+- [x] **Fase 0** — Inspección y plan. *(este documento)*
+- [x] **Fase 1** — Base del monorepositorio: backend/frontend arrancables, configuración tipada, Docker, base de datos, migraciones, calidad de código, CI mínimo.
+- [ ] **Fase 2** — Dominio: entidades, estados, tipos, `MarketDirectionInterpreter`, reglas direccionales, pruebas.
+- [ ] **Fase 3** — Clientes de datos: Kalshi, Binance, reconexión, validación, guardas de solo-lectura, pruebas.
+- [ ] **Fase 4** — Persistencia e ingesta: repositorios, servicios, tareas periódicas, calidad de datos, recuperación, índices.
+- [ ] **Fase 5** — Variables: Bitcoin, Kalshi, cruzadas, paredes, versionado, prevención de fuga.
+- [ ] **Fase 6** — Decisión inicial segura: estado de validación, probabilidad de mercado, riesgo, presentación, registro inmutable, interfaz operativa.
+- [ ] **Fase 7** — Resultados y evaluación: resolución oficial, etiquetas, métricas, informes, historial.
+- [ ] **Fase 8** — Modelos: datasets, walk-forward, baselines, regresión logística calibrada, retadores, registro campeón/retador.
+- [ ] **Fase 9** — Deriva y operación: monitoreo, reentrenamiento controlado, reversión, estado del sistema.
+- [ ] **Fase 10** — Auditoría final: pruebas, seguridad, español, solo-lectura, documentación, Docker, informe final.
+
+## 4. Riesgos identificados
+
+- **Disponibilidad real de mercados de Bitcoin en Kalshi**: el catálogo de mercados activos cambia con el tiempo; el descubrimiento debe tolerar cero mercados compatibles sin fallar (sección 52).
+- **Continuidad del libro de Binance**: la reconstrucción del order book vía snapshot + eventos incrementales requiere manejo correcto de números de secuencia (sección 9.2); se implementará con pruebas de huecos y resincronización antes de confiar en él para variables.
+- **Ausencia de modelo entrenado al inicio**: no hay mercados resueltos el día 1, por lo que el sistema mostrará `VALIDACIÓN EN CURSO` de forma legítima hasta acumular observaciones (sección 51). Esto es un resultado correcto, no un defecto.
+- **Docker no disponible en este entorno de desarrollo**: se escriben `Dockerfile`/`docker-compose.yml` pero se validan solo mediante inspección y `docker compose config` si hay Docker disponible más adelante; se documentará como "no verificado" hasta confirmarse.
+- **Tamaño del alcance**: 60+ variables, 25 documentos y un pipeline de ML completo exceden lo razonable para una sola sesión continua; se prioriza el orden de la sección 70 (seguridad > solo-lectura > veracidad > no señales engañosas > integridad temporal > interpretación correcta > calidad de datos > claridad > mantenibilidad > rendimiento > apariencia).
+
+## 5. Registro de progreso
+
+### Fase 1 — completada
+
+Construido y verificado localmente:
+
+- Backend FastAPI ejecutable con `/api/v1/health`, `/api/v1/readiness`, `/api/v1/system/status`; configuración tipada validada al inicio; registro estructurado; SQLAlchemy 2 async + Alembic (verificado: genera y aplica una migración vacía contra SQLite).
+- `ReadOnlyHttpClient` y su prueba de auditoría de solo lectura (verbos de escritura ausentes en toda `backend/app/`).
+- Diccionario central de textos en español (backend) y enums de dominio en inglés para los seis estados operativos.
+- Frontend React + TypeScript + Vite + TanStack Query, página principal en español, probada con Vitest + Testing Library.
+- **Verificación de integración real**: se levantaron backend (`uvicorn`, puerto 8000) y frontend (`vite`, puerto 5173) simultáneamente y se confirmó en el navegador que el frontend obtiene `/api/v1/system/status` del backend (petición `GET` 200, sin errores de consola, CORS correcto) y renderiza el estado real (no simulado) junto con el aviso de riesgo.
+- Calidad de código: `ruff check` y `mypy app` sin errores; `tsc -b --noEmit` sin errores; 11 pruebas de backend y 2 de frontend en verde.
+- Docker Compose y Dockerfiles escritos y revisados por inspección; **no verificados** porque Docker no está disponible en este entorno de desarrollo — pendiente de verificación en un entorno con Docker.
+- Documentación: `README.md`, `README_ES.md`, `docs/ARQUITECTURA.md`, `docs/DECISIONES_ARQUITECTONICAS.md`, `docs/PRIVACIDAD.md`, `READ_ONLY_AUDIT.md`, `docs/AUDITORIA_SOLO_LECTURA.md`, `CHANGELOG.md`.
+
+No construido todavía (por diseño, no por omisión): cualquier tabla de dominio real, `MarketDirectionInterpreter`, clientes de Kalshi/Binance, variables, modelos, motor de decisión. Estas llegan en las fases 2 a 9 según el orden de la sección 68 del megaprompt.
+
+Repositorio git inicializado localmente; no se ha creado ningún commit todavía (se hará solo si el usuario lo solicita explícitamente).

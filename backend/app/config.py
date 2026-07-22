@@ -1,0 +1,80 @@
+"""Configuración tipada de la aplicación, validada al inicio (sección 13 del plan)."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # Aplicación
+    app_env: str = Field(default="development")
+    app_host: str = Field(default="0.0.0.0")
+    app_port: int = Field(default=8000)
+    log_level: str = Field(default="INFO")
+    cors_allowed_origins: str = Field(default="http://localhost:5173")
+
+    # Base de datos
+    database_url: str = Field(default="sqlite+aiosqlite:///./data/kalshiguard.db")
+
+    # Kalshi (solo lectura pública)
+    kalshi_base_url: str = Field(default="https://api.elections.kalshi.com/trade-api/v2")
+    kalshi_ws_url: str = Field(default="wss://api.elections.kalshi.com/trade-api/ws/v2")
+    kalshi_readonly_api_key_id: str = Field(default="")
+    kalshi_readonly_private_key_path: str = Field(default="")
+
+    # Binance (público)
+    binance_base_url: str = Field(default="https://api.binance.com")
+    binance_ws_url: str = Field(default="wss://stream.binance.com:9443")
+
+    # Frecuencias
+    market_refresh_seconds: int = Field(default=60, gt=0)
+    decision_refresh_seconds: int = Field(default=15, gt=0)
+
+    # Calidad y riesgo
+    stale_binance_seconds: int = Field(default=10, gt=0)
+    stale_kalshi_seconds: int = Field(default=30, gt=0)
+    min_market_depth: int = Field(default=50, ge=0)
+    max_market_spread: float = Field(default=0.05, gt=0)
+    min_edge_points: float = Field(default=5, ge=0)
+    min_model_probability: float = Field(default=0.55, gt=0.5, lt=1.0)
+    max_allowed_uncertainty: float = Field(default=0.15, gt=0, lt=1.0)
+    min_seconds_to_close: int = Field(default=120, ge=0)
+    max_seconds_to_close: int = Field(default=604_800, gt=0)
+
+    # Modelos y datos
+    model_directory: str = Field(default="./data/models")
+    data_retention_days: int = Field(default=365, gt=0)
+
+    @field_validator("app_env")
+    @classmethod
+    def _validate_env(cls, value: str) -> str:
+        allowed = {"development", "test", "production"}
+        if value not in allowed:
+            raise ValueError(f"APP_ENV debe ser uno de {sorted(allowed)}, recibido: {value!r}")
+        return value
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
+
+    def ensure_model_directory(self) -> Path:
+        path = Path(self.model_directory)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    if settings.min_seconds_to_close >= settings.max_seconds_to_close:
+        raise ValueError(
+            "MIN_SECONDS_TO_CLOSE debe ser menor que MAX_SECONDS_TO_CLOSE "
+            f"(recibido {settings.min_seconds_to_close} >= {settings.max_seconds_to_close})"
+        )
+    return settings

@@ -1,0 +1,77 @@
+"""Enumeraciones internas del dominio (código en inglés, nunca visible al usuario).
+
+La traducción a español vive exclusivamente en `app.presentation.spanish_dictionary`
+(sección 34 del megaprompt). Ningún miembro de estos enums debe filtrarse a una
+respuesta de la API pública sin pasar por el diccionario.
+"""
+
+from __future__ import annotations
+
+import enum
+
+
+class OperationalOutcome(enum.StrEnum):
+    """El conjunto cerrado de conclusiones operativas (sección 6)."""
+
+    UP = "UP"
+    DOWN = "DOWN"
+    NO_TRADE = "NO_TRADE"
+    MISSING_DATA = "MISSING_DATA"
+    INCOMPATIBLE_MARKET = "INCOMPATIBLE_MARKET"
+    VALIDATING = "VALIDATING"
+
+
+class FavoredSide(enum.StrEnum):
+    YES = "YES"
+    NO = "NO"
+
+
+class DataQualityLevel(enum.StrEnum):
+    GOOD = "GOOD"
+    ACCEPTABLE = "ACCEPTABLE"
+    INSUFFICIENT = "INSUFFICIENT"
+
+
+class RiskLevel(enum.StrEnum):
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+
+
+class MarketStatus(enum.StrEnum):
+    OPEN = "OPEN"
+    CLOSED = "CLOSED"
+    RESOLVED = "RESOLVED"
+
+
+class MarketCompatibility(enum.StrEnum):
+    """Resultado de MarketDirectionInterpreter (sección 7)."""
+
+    COMPATIBLE = "COMPATIBLE"
+    INCOMPATIBLE = "INCOMPATIBLE"
+    UNDER_REVIEW = "UNDER_REVIEW"
+
+
+class EventType(enum.StrEnum):
+    """Tipos de evento que MarketDirectionInterpreter puede reconocer (sección 7)."""
+
+    PRICE_ABOVE_THRESHOLD_AT_CLOSE = "PRICE_ABOVE_THRESHOLD_AT_CLOSE"
+    PRICE_BELOW_THRESHOLD_AT_CLOSE = "PRICE_BELOW_THRESHOLD_AT_CLOSE"
+    PRICE_WITHIN_RANGE = "PRICE_WITHIN_RANGE"
+    TOUCH_LEVEL_BEFORE_DATE = "TOUCH_LEVEL_BEFORE_DATE"
+    FAIL_TO_TOUCH_LEVEL = "FAIL_TO_TOUCH_LEVEL"
+    DAILY_OR_INTRADAY_CLOSE = "DAILY_OR_INTRADAY_CLOSE"
+    PERCENTAGE_CHANGE = "PERCENTAGE_CHANGE"
+    NON_DIRECTIONAL = "NON_DIRECTIONAL"
+    UNKNOWN_FORMAT = "UNKNOWN_FORMAT"
+
+
+class ModelStatus(enum.StrEnum):
+    """Estados del registro de modelos (sección 24)."""
+
+    CANDIDATE = "CANDIDATE"
+    IN_VALIDATION = "IN_VALIDATION"
+    APPROVED = "APPROVED"
+    CHAMPION = "CHAMPION"
+    RETIRED = "RETIRED"
+    REJECTED = "REJECTED"
