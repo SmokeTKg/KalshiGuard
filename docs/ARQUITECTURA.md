@@ -32,11 +32,17 @@ frontend (React + TS + Vite)  --GET-->  backend (FastAPI)  --GET-->  [Kalshi, Bi
 - `services/apiClient.ts`: cliente HTTP mínimo (`fetch`, solo `GET`) hacia la API interna.
 - `types/estadoSistema.ts`: tipo compartido con la forma exacta de `/system/status`.
 
+## Dominio (`backend/app/domain/`, fase 2)
+
+- `entities.py`: `RawMarketInput` (metadatos crudos de un mercado, independientes del proveedor) y `NormalizedMarket` (representación semántica normalizada, sección 7).
+- `market_direction_interpreter.py`: `MarketDirectionInterpreter`, que convierte lo primero en lo segundo. Prioriza umbrales estructurados sobre heurísticas de texto; nunca decide una dirección a partir de palabras sueltas. Ver `docs/INTERPRETACION_DE_MERCADOS.md`.
+- `direction_translation.py`: traduce una dirección esperada de Bitcoin (SUBE/BAJA) al lado favorecido de un mercado (SÍ/NO/ninguno), como función pura basada en el tipo de evento y el comparador.
+- 24 pruebas cubriendo múltiples formulaciones de mercado (umbral simple, rango, toque de nivel, cambio porcentual, métricas no direccionales, activos no-Bitcoin, señales contradictorias, datos estructurados).
+
 ## Lo que deliberadamente no existe todavía
 
 - Clientes de Kalshi/Binance (fase 3).
 - Cualquier tabla de dominio (`markets`, `market_snapshots`, `decision_records`, etc. — fase 4 y siguientes).
-- `MarketDirectionInterpreter` (fase 2).
 - Cualquier variable, modelo, calibración o motor de decisión (fases 5 a 9).
 
 ## Verificado vs. no verificado

@@ -33,7 +33,7 @@ Cada fase termina con: verificación ejecutable, actualización de este document
 
 - [x] **Fase 0** — Inspección y plan. *(este documento)*
 - [x] **Fase 1** — Base del monorepositorio: backend/frontend arrancables, configuración tipada, Docker, base de datos, migraciones, calidad de código, CI mínimo.
-- [ ] **Fase 2** — Dominio: entidades, estados, tipos, `MarketDirectionInterpreter`, reglas direccionales, pruebas.
+- [x] **Fase 2** — Dominio: entidades, estados, tipos, `MarketDirectionInterpreter`, reglas direccionales, pruebas.
 - [ ] **Fase 3** — Clientes de datos: Kalshi, Binance, reconexión, validación, guardas de solo-lectura, pruebas.
 - [ ] **Fase 4** — Persistencia e ingesta: repositorios, servicios, tareas periódicas, calidad de datos, recuperación, índices.
 - [ ] **Fase 5** — Variables: Bitcoin, Kalshi, cruzadas, paredes, versionado, prevención de fuga.
@@ -68,4 +68,18 @@ Construido y verificado localmente:
 
 No construido todavía (por diseño, no por omisión): cualquier tabla de dominio real, `MarketDirectionInterpreter`, clientes de Kalshi/Binance, variables, modelos, motor de decisión. Estas llegan en las fases 2 a 9 según el orden de la sección 68 del megaprompt.
 
-Repositorio git inicializado localmente; no se ha creado ningún commit todavía (se hará solo si el usuario lo solicita explícitamente).
+Repositorio git inicializado localmente; commit de la fase 1 creado a solicitud explícita del usuario.
+
+### Fase 2 — completada
+
+Construido y verificado localmente:
+
+- `RawMarketInput` / `NormalizedMarket` (`app/domain/entities.py`): la representación cruda y la normalizada de la sección 7.
+- `MarketDirectionInterpreter` (`app/domain/market_direction_interpreter.py`): prioriza umbrales estructurados sobre heurísticas de texto; reconoce ocho tipos de evento (`PRICE_ABOVE/BELOW_THRESHOLD_AT_CLOSE`, `PRICE_WITHIN_RANGE`, `TOUCH_LEVEL_BEFORE_DATE`, `FAIL_TO_TOUCH_LEVEL`, `DAILY_OR_INTRADAY_CLOSE`, `PERCENTAGE_CHANGE`, `NON_DIRECTIONAL`, `UNKNOWN_FORMAT`); nunca decide una dirección a partir de palabras sueltas del título; declara `MERCADO NO COMPATIBLE` ante activos que no son Bitcoin, métricas no direccionales (volumen, tasa de hash, etc.), señales contradictorias o formatos no reconocidos.
+- `translate_direction_to_side` (`app/domain/direction_translation.py`): traducción pura dirección→lado (sección 8); devuelve `None` explícitamente para mercados de rango o de trayectoria (toque de nivel), nunca adivina.
+- 24 pruebas nuevas cubriendo formulaciones múltiples (umbral simple arriba/abajo, rango, toque de nivel, fallo de toque, cambio porcentual, cierre diario con pista explícita, restatement consistente vs. señales contradictorias, prioridad de datos estructurados, cálculo de horizonte, tabla de traducción completa). Total: 35 pruebas de backend en verde.
+- Durante la construcción se encontraron y corrigieron dos errores reales de expresión regular: (1) cuantificadores `{0,20}` codiciosos que consumían el número antes de que el grupo de captura pudiera leerlo (devolvía `0` en vez del umbral real); (2) el patrón de "fail to touch" no reconocía la forma verbal "reaches" por exigir un límite de palabra inmediatamente después de "reach". Ambos se detectaron porque las pruebas fallaron con valores concretos, no simulados.
+- `docs/INTERPRETACION_DE_MERCADOS.md` y `docs/GLOSARIO.md` (nuevo), `docs/ARQUITECTURA.md` ampliado.
+- ruff, mypy y pytest en verde.
+
+No construido todavía: nada de esto se expone todavía por la API (no hay cliente de Kalshi que entregue `RawMarketInput` real — eso es la fase 3), así que el intérprete existe y está probado pero aislado del resto de la aplicación hasta la fase 4 (persistencia) y fase 6 (presentación).

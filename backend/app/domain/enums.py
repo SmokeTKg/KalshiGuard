@@ -26,6 +26,13 @@ class FavoredSide(enum.StrEnum):
     NO = "NO"
 
 
+class PriceDirection(enum.StrEnum):
+    """Dirección esperada de Bitcoin, independiente del lado de un mercado (sección 8)."""
+
+    UP = "UP"
+    DOWN = "DOWN"
+
+
 class DataQualityLevel(enum.StrEnum):
     GOOD = "GOOD"
     ACCEPTABLE = "ACCEPTABLE"
@@ -50,6 +57,14 @@ class MarketCompatibility(enum.StrEnum):
     COMPATIBLE = "COMPATIBLE"
     INCOMPATIBLE = "INCOMPATIBLE"
     UNDER_REVIEW = "UNDER_REVIEW"
+
+
+class Comparator(enum.StrEnum):
+    """Operador de comparación entre el precio y el umbral del mercado (sección 7)."""
+
+    GREATER_THAN = "GREATER_THAN"
+    LESS_THAN = "LESS_THAN"
+    BETWEEN = "BETWEEN"
 
 
 class EventType(enum.StrEnum):

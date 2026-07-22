@@ -1,5 +1,13 @@
 # Changelog
 
+## Fase 2 — Dominio y MarketDirectionInterpreter
+
+- `RawMarketInput` / `NormalizedMarket`: entidades de dominio independientes de proveedor (sección 7).
+- `MarketDirectionInterpreter`: interpreta título/subtítulo/reglas (o umbrales estructurados, con prioridad) en ocho tipos de evento reconocidos; nunca infiere dirección de palabras sueltas; declara `MERCADO NO COMPATIBLE` con motivo explícito ante activo no-Bitcoin, métrica no direccional, contradicción o formato desconocido.
+- `translate_direction_to_side`: traducción pura dirección→lado (sección 8); `None` explícito para mercados de rango/trayectoria en vez de adivinar.
+- 24 pruebas nuevas (35 en total) cubriendo formulaciones múltiples; dos bugs de regex reales encontrados y corregidos por las propias pruebas.
+- Nuevos documentos: `docs/INTERPRETACION_DE_MERCADOS.md`, `docs/GLOSARIO.md`.
+
 ## Fase 1 — Base del monorepositorio
 
 - Estructura de monorepositorio (`backend/`, `frontend/`, `docs/`, `data/`, `scripts/`, `.github/workflows/`).
