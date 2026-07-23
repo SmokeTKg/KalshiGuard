@@ -1,14 +1,16 @@
 """`ProbabilityService` (sección 26 del megaprompt).
 
-Hasta que la fase 8 entrene y apruebe un modelo campeón, el único proveedor
-real es `NoChampionModel`, que siempre devuelve `None`. Esto no es un defecto:
-es la sección 51 ("Experiencia sin modelo aprobado") funcionando como se
-espera — el sistema debe declarar `VALIDACIÓN EN CURSO` honestamente en vez de
-aparentar una probabilidad que nadie validó.
+Mientras no haya un modelo `CHAMPION` promovido en el registro (sección 24,
+fase 8: `app/ml/champion_model.py::load_champion_model` es quien decide esto
+en cada ciclo), el proveedor real es `NoChampionModel`, que siempre devuelve
+`None`. Esto no es un defecto: es la sección 51 ("Experiencia sin modelo
+aprobado") funcionando como se espera — el sistema debe declarar
+`VALIDACIÓN EN CURSO` honestamente en vez de aparentar una probabilidad que
+nadie validó.
 
-`ChampionModelPort` es el contrato que la fase 8 implementará de verdad
-(leyendo el registro de modelos, sección 24); `ProbabilityService` no necesita
-cambiar cuando eso ocurra.
+`ChampionModelPort` es el contrato que `ChampionRegistryModel` (fase 8)
+implementa de verdad, leyendo el registro de modelos; `ProbabilityService` no
+necesitó cambiar cuando eso ocurrió.
 """
 
 from __future__ import annotations
@@ -31,7 +33,8 @@ class ChampionModelPort(Protocol):
 
 
 class NoChampionModel:
-    """Único proveedor real hasta la fase 8: no hay modelo campeón todavía."""
+    """El proveedor cuando no hay ningún modelo `CHAMPION` promovido todavía
+    (`load_champion_model` cae aquí por defecto)."""
 
     def predict(self, feature_values: dict[str, Any]) -> ModelPrediction | None:
         return None

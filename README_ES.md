@@ -2,7 +2,7 @@
 
 > Análisis de solo lectura de mercados de Bitcoin en Kalshi. No ejecuta operaciones.
 
-**Estado actual: Fase 7 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
+**Estado actual: Fase 8 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
 
 ## 1. Qué hace KalshiGuard
 
@@ -64,7 +64,7 @@ make test-frontend
 make audit-read-only # pruebas específicas de solo-lectura
 ```
 
-Estado actual: 288 pruebas de backend y 11 de frontend, todas en verde.
+Estado actual: 330 pruebas de backend y 11 de frontend, todas en verde.
 
 ## 8. Cómo ejecutar ingesta / entrenar / resolver resultados
 
@@ -75,7 +75,15 @@ La ingesta, la decisión y la resolución de resultados ya funcionan y arrancan 
 ENABLE_BACKGROUND_JOBS=false
 ```
 
-Entrenar modelos: todavía no implementado (fase 8) — sin un modelo entrenado, toda decisión con datos suficientes se queda honestamente en `VALIDACIÓN EN CURSO`, y las métricas de calibración en el historial se quedan en `None` hasta entonces. Este README se actualizará cuando exista ese comando.
+Entrenar modelos (fase 8, controlado manualmente — nunca automático):
+
+```bash
+make train-model
+# o con opciones:
+cd backend && ./.venv/Scripts/python -m scripts.train_model --lookback-hours 96 --limit-markets 2500
+```
+
+Construye un conjunto de datos real a partir de mercados de KXBTC ya liquidados, entrena y evalúa una regresión logística calibrada y un `HistGradientBoostingClassifier` retador mediante validación walk-forward, y solo promueve un nuevo campeón si supera los criterios de la sección 24 (ver `docs/VALIDACION_MODELOS.md`). Sin un campeón promovido todavía, toda decisión con datos suficientes se queda honestamente en `VALIDACIÓN EN CURSO`.
 
 ## 9. Cómo interpretar los estados
 
@@ -96,7 +104,8 @@ Esto ejecuta `backend/tests/test_read_only_guard.py`, que:
 
 - Kalshi no expone el libro de órdenes completo ni WebSocket sin autenticación; KalshiGuard usa solo el mejor bid/ask público. Ver `docs/LIMITACIONES.md`.
 - El libro de órdenes de Binance se resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS` en vez de mantener una conexión WebSocket continua dentro del proceso (el cliente WebSocket existe y está probado, ver `docs/ARQUITECTURA.md`).
-- No hay modelo entrenado; la pantalla de decisión ya funciona pero siempre muestra `VALIDACIÓN EN CURSO` (nunca `SUBE`/`BAJA`) hasta que exista un modelo campeón real (fase 8). Por la misma razón, las métricas de calibración del historial (Brier, pérdida logarítmica, error de calibración) siempre son `None` sobre datos reales por ahora.
+- El registro de modelos ya existe (fase 8) pero la promoción a campeón depende de que un candidato supere los criterios de la sección 24 frente a datos reales; hasta que eso ocurra, la pantalla de decisión sigue mostrando honestamente `VALIDACIÓN EN CURSO` (nunca `SUBE`/`BAJA`), y las métricas de calibración del historial (Brier, pérdida logarítmica, error de calibración) siguen siendo `None` sobre datos reales.
+- El conjunto de entrenamiento no puede reconstruir variables derivadas de un libro de órdenes (Kalshi ni Binance exponen su historial por API pública) — el modelo entrenado usa un subconjunto documentado de variables (`docs/VALIDACION_MODELOS.md`), no el vector completo que usa una decisión en vivo.
 - Docker no se ha probado en este entorno.
 - Algunos documentos listados en la especificación original (`docs/CALIBRACION.md`, `docs/DERIVA.md`, etc.) todavía no existen porque documentarían funcionalidad que aún no se construyó (fases 8-9). Se crearán en la fase correspondiente para que la documentación siempre describa código real.
 

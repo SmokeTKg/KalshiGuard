@@ -23,11 +23,14 @@ from app.models import (
     feature_vector,  # noqa: F401
     market,  # noqa: F401
     market_snapshot,  # noqa: F401
+    trained_model,  # noqa: F401
+    training_run,  # noqa: F401
 )
 from app.models.base import Base, get_session
 from app.repositories.binance_repository import BinanceRepository
 from app.repositories.market_repository import MarketRepository
 from app.repositories.market_snapshot_repository import KalshiQuote, MarketSnapshotRepository
+from app.repositories.model_registry_repository import ModelRegistryRepository
 from app.services.decision_orchestrator import DEFAULT_SYMBOL
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -164,3 +167,27 @@ async def test_system_status_reports_connected_with_fresh_data(
     assert body["binance_conectado"] is True
     assert body["datos_actualizados"] is True
     assert body["ultima_actualizacion"] is not None
+
+
+async def test_system_status_reports_model_approved_once_a_champion_exists(
+    client_with_session: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    client, session_factory = client_with_session
+    ahora = datetime.now(UTC)
+    async with session_factory() as session:
+        registry = ModelRegistryRepository(session)
+        candidate = await registry.register_candidate(
+            version="logistic_regression_calibrated_test",
+            algorithm="logistic_regression_calibrated",
+            training_run_id=None,
+            feature_names=["btc_return_5m"],
+            metrics={"mean_brier_score": 0.1},
+            artifact_path="data/models/test.joblib",
+            artifact_hash="deadbeef",
+            trained_at=ahora,
+        )
+        await registry.promote_to_champion(candidate, reason="prueba", promoted_at=ahora)
+        await session.commit()
+
+    response = await client.get("/api/v1/system/status")
+    assert response.json()["modelo"] == "MODELO APROBADO"

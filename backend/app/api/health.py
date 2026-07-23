@@ -12,7 +12,10 @@ from app.config import Settings, get_settings
 from app.models.base import get_session
 from app.repositories.binance_repository import BinanceRepository
 from app.repositories.market_snapshot_repository import MarketSnapshotRepository
+from app.repositories.model_registry_repository import ModelRegistryRepository
 from app.services.decision_orchestrator import DEFAULT_SYMBOL
+
+_MODEL_VALIDATING_TEXT = "VALIDACIÓN EN CURSO"
 
 router = APIRouter(tags=["salud"])
 
@@ -74,6 +77,14 @@ async def system_status(
         "kalshi_conectado": kalshi_conectado,
         "binance_conectado": binance_conectado,
         "datos_actualizados": kalshi_conectado and binance_conectado,
-        "modelo": "VALIDACIÓN EN CURSO",
+        "modelo": await _model_status_text(session),
         "ultima_actualizacion": ultima_actualizacion.isoformat() if ultima_actualizacion else None,
     }
+
+
+async def _model_status_text(session: AsyncSession) -> str:
+    """Sección 37: "Modelo aprobado o en validación" — nunca expone la
+    versión interna ni hiperparámetros, solo si hay un campeón vigente."""
+
+    champion = await ModelRegistryRepository(session).get_champion()
+    return "MODELO APROBADO" if champion is not None else _MODEL_VALIDATING_TEXT

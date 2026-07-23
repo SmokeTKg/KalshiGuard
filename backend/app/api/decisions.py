@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.domain.enums import ResolutionStatus
+from app.ml.champion_model import load_champion_model
 from app.models.base import get_session
 from app.models.decision_record import DecisionRecord
 from app.models.market import Market
@@ -72,7 +73,8 @@ async def get_latest_decision(
 
     now = datetime.now(UTC)
     if record is None:
-        orchestrator = DecisionOrchestrator(session, settings)
+        model = await load_champion_model(session, model_directory=settings.model_directory)
+        orchestrator = DecisionOrchestrator(session, settings, model=model)
         result = await orchestrator.run_for_market(market, as_of=now)
         await session.commit()
         record = result.record

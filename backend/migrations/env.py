@@ -20,6 +20,8 @@ from app.models import (  # noqa: F401  (necesarios para el registro de metadata
     feature_vector,
     market,
     market_snapshot,
+    trained_model,
+    training_run,
 )
 from app.models.base import Base, get_engine
 

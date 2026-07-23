@@ -1,5 +1,15 @@
 # Changelog
 
+## Fase 8 — Modelos (walk-forward, calibración, campeón/retador)
+
+- `DatasetBuilder`: reconstruye ejemplos de entrenamiento reales a partir de mercados de KXBTC ya liquidados + velas históricas de Kalshi y Binance, sin tocar la base de datos operativa — reutiliza el mismo intérprete de mercados y el mismo `build_feature_vector` que el sistema en vivo.
+- Hallazgo real: ~95 % de los mercados de rango de KXBTC ya son prácticamente obvios (probabilidad implícita fuera de `[0.02, 0.98]`) en el instante de la decisión; se filtra el conjunto de entrenamiento por banda de probabilidad para entrenar sobre la misma población que el sistema en vivo consideraría.
+- Validación temporal walk-forward, regresión logística calibrada (`class_weight="balanced"`) y `HistGradientBoostingClassifier` retador, con Brier score/pérdida logarítmica/error de calibración compartidos con la fase 7 (`app/domain/probability_metrics.py`), comparación contra la probabilidad de mercado y una frecuencia histórica por segmento, y criterios de promoción campeón/retador (sección 24).
+- Bug real de compatibilidad con scikit-learn ≥ 1.6 encontrado y corregido: `cv="prefit"` fue reemplazado por `FrozenEstimator`, que además sigue exigiendo validación cruzada interna para calibrar — ajustado a 2 pliegues dado el desequilibrio real de clases de KXBTC.
+- Nuevas tablas `training_runs` y `trained_models` (registro campeón/retador, nunca borra una fila); `ChampionRegistryModel` — la implementación real de `ChampionModelPort` — ya está conectada a `DecisionOrchestrator` y a `GET /system/status`.
+- Nuevo CLI `scripts/train_model.py` (deliberadamente fuera del planificador automático) y nuevo documento `docs/VALIDACION_MODELOS.md`.
+- Ejecutado en vivo contra producción real: de 1500 mercados liquidados, 90 ejemplos retenidos (8 SÍ / 82 NO) — muy pocos para que ningún pliegue walk-forward tuviera diversidad de clase suficiente, así que ambos algoritmos devolvieron honestamente "sin datos suficientes" y no se promovió ningún modelo. Comportamiento correcto esperado, no una falla.
+
 ## Fase 7 — Resolución y evaluación
 
 - `OutcomeResolver` (sección 31): busca mercados cerrados con decisiones sin resolver, consulta el resultado oficial real de Kalshi (`GetMarket`, nunca Binance), y adjunta la resolución sin tocar la predicción original.

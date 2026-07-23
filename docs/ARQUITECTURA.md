@@ -1,4 +1,4 @@
-# Arquitectura (estado al final de la fase 7)
+# Arquitectura (estado al final de la fase 8)
 
 Este documento describe únicamente lo que existe en el código hoy. Se ampliará al final de cada fase; no anticipa componentes que todavía no se han escrito.
 
@@ -92,10 +92,20 @@ frontend (React + TS + Vite)  --GET-->  backend (FastAPI)  --GET-->  [Kalshi, Bi
 - Nueva tarea periódica `outcome_resolution` (`OUTCOME_RESOLUTION_SECONDS`).
 - Frontend: `PaginaHistorial.tsx` — tabla filtrable con divulgación neutral (sin celebrar aciertos ni esconder errores, sección 38), navegación simple "Inicio"/"Historial" sin librería de enrutado.
 
+## Modelos (`backend/app/ml/`, `backend/scripts/train_model.py`, fase 8)
+
+- `DatasetBuilder`: reconstruye ejemplos de entrenamiento reales a partir de mercados de KXBTC ya liquidados (Kalshi) + velas históricas (Kalshi y Binance) — sin usar la base de datos operativa, reutilizando el mismo `MarketDirectionInterpreter` y `build_feature_vector` que el sistema en vivo. Filtra por banda de probabilidad (`probability_band`) para entrenar sobre la misma población que `DecisionEngine` consideraría en producción, no sobre mercados ya obvios — ver `docs/VALIDACION_MODELOS.md` para el hallazgo real que motivó esto.
+- `feature_keys.py::TRAINABLE_FEATURE_KEYS`: el subconjunto de `FeatureVector` reconstruible tanto en vivo como históricamente (excluye variables derivadas de un libro de órdenes, que ningún proveedor expone históricamente por API pública).
+- `walk_forward.py`, `baselines.py`, `training_service.py`: validación temporal walk-forward (sección 23), entrenamiento de una regresión logística calibrada (sección 21.1) y un `HistGradientBoostingClassifier` retador (sección 21.2), y `decide_promotion` (sección 24).
+- `app/domain/probability_metrics.py`: Brier score, pérdida logarítmica y error de calibración como funciones puras, compartidas entre `EvaluationMetricsService` (fase 7) y el pipeline de entrenamiento.
+- `champion_model.py::load_champion_model` + `ChampionRegistryModel`: la implementación real de `ChampionModelPort` — carga el artefacto del campeón vigente del registro una sola vez antes de construir `DecisionOrchestrator`; sin campeón, sigue devolviendo `NoChampionModel()`.
+- Nuevas tablas `training_runs` (sección 14.12) y `trained_models` (registro campeón/retador, sección 24) — ningún modelo se borra nunca, solo se retira.
+- `scripts/train_model.py`: CLI de entrenamiento controlado, deliberadamente fuera del planificador de tareas periódicas — cuándo reentrenar es una decisión de la fase 9.
+
 ## Lo que deliberadamente no existe todavía
 
-- Cualquier modelo entrenado real (fase 8): `NoChampionModel` sigue siendo la única implementación de `ChampionModelPort`, así que toda métrica de calibración seguirá siendo `None` hasta entonces.
-- Deriva, reentrenamiento controlado y rollback (fase 9).
+- Deriva, reentrenamiento controlado automático y rollback operado desde el sistema (fase 9) — el mecanismo de reversión ya existe (`ModelRegistryRepository.rollback_to`), pero nada lo dispara automáticamente todavía.
+- Desglose de métricas por régimen de volatilidad y por liquidez en la validación walk-forward (sección 23): implementado por tipo de evento y por horizonte, no todavía por esos dos segmentos adicionales.
 - Variables de flujo de Binance (sección 16.4: requieren el stream de operaciones agregadas, no implementado) y profundidad multinivel de Kalshi (limitación de autenticación, ver `docs/LIMITACIONES.md`).
 - Retraso aparente entre proveedores y sensibilidad de Kalshi al subyacente (sección 19): requerirían una regresión de correlación cruzada entre series independientes; no se aproximaron de forma poco confiable.
 - Un cliente WebSocket de Binance conectado de forma continua dentro del proceso de ingesta: `subscribe_diff_depth` (fase 3) existe y está probado, pero el ciclo periódico actual resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS` en vez de mantener una conexión persistente. Es una simplificación deliberada — ver `docs/RECUPERACION.md` — que podría mejorarse en una fase posterior si la latencia de segundos resulta insuficiente para las variables de la fase 5.

@@ -18,6 +18,8 @@ from app.models import (
     feature_vector,  # noqa: F401
     market,  # noqa: F401
     market_snapshot,  # noqa: F401
+    trained_model,  # noqa: F401
+    training_run,  # noqa: F401
 )
 from app.models.base import Base
 

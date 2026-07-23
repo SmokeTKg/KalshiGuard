@@ -20,6 +20,7 @@ from app.config import Settings
 from app.ingestion.binance_ingestion_service import BinanceIngestionService
 from app.ingestion.kalshi_snapshot_service import KalshiSnapshotService
 from app.ingestion.market_discovery_service import MarketDiscoveryService
+from app.ml.champion_model import load_champion_model
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.binance_repository import BinanceRepository
 from app.repositories.market_repository import MarketRepository
@@ -151,7 +152,8 @@ class IngestionJobs:
 
         market_repository = MarketRepository(session)
         markets = await market_repository.list_open_compatible()
-        orchestrator = DecisionOrchestrator(session, self._settings)
+        model = await load_champion_model(session, model_directory=self._settings.model_directory)
+        orchestrator = DecisionOrchestrator(session, self._settings, model=model)
         processed = 0
         for market in markets:
             await orchestrator.run_for_market(market)
