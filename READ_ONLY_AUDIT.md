@@ -1,39 +1,42 @@
 # Read-Only Audit
 
-Generated at the end of Phase 1 (monorepo base). Regenerated at the end of every phase that touches network clients, most notably Phase 3 (Kalshi/Binance clients) and Phase 10 (final audit).
+Regenerated at the end of Phase 3 (Kalshi/Binance clients). Previously generated at the end of Phase 1 (empty state, no clients yet).
 
 ## Method
 
 - Automated: `backend/tests/test_read_only_guard.py`, run via `make audit-read-only`.
-  - Confirms `app/security/readonly_http_client.py` raises `ReadOnlyViolationError` for `post`/`put`/`patch`/`delete`.
-  - Greps every `backend/app/**/*.py` file for HTTP write verbs (`.post(`, `.put(`, `.patch(`, `.delete(`) co-occurring with the strings `kalshi` or `binance`.
-- Manual: full read of every file under `backend/app/` at the time of this audit.
+  - `ReadOnlyHttpClient` and `ReadOnlyWebSocketClient` raise `ReadOnlyViolationError` for write verbs/methods (`post`/`put`/`patch`/`delete`/`request`/`stream`/`send`/`send_text`/`send_bytes`).
+  - Greps every `backend/app/**/*.py` file for HTTP write verbs (`.post(`, `.put(`, `.patch(`, `.delete(`) and for `ws*.send(` calls anywhere in the backend.
+  - Asserts `KalshiClient` defines no method with "orderbook" in its name (that endpoint requires authentication — see below).
+- Manual: full read of every file under `backend/app/clients/` and `backend/app/security/` at the time of this audit.
 
 ## Files reviewed
 
-All files under `backend/app/` as of Phase 1: `main.py`, `config.py`, `logging_config.py`, `api/health.py`, `domain/enums.py`, `models/base.py`, `presentation/spanish_dictionary.py`, `security/readonly_http_client.py`.
+All files under `backend/app/` as of Phase 3, in particular the new `app/clients/kalshi_client.py`, `app/clients/kalshi_mapper.py`, `app/clients/binance_client.py`, `app/clients/binance_orderbook.py`, and `app/security/readonly_websocket_client.py`.
 
 ## External domains referenced
 
-None yet. Phase 1 does not contain any Kalshi or Binance client code — `KALSHI_BASE_URL`, `KALSHI_WS_URL`, `BINANCE_BASE_URL`, `BINANCE_WS_URL` exist only as configuration values in `.env.example` / `app/config.py` and are not dereferenced anywhere yet.
+- `external-api.kalshi.com` (REST, public endpoints only: `/markets`, `/markets/{ticker}`, `/events`, `/series/{s}/markets/{t}/candlesticks`).
+- `api.binance.com` (REST: `/api/v3/ticker/bookTicker`, `/api/v3/depth`, `/api/v3/klines`).
+- `stream.binance.com:9443` (WebSocket, subscribe-and-receive only, raw single-stream URL — never sends a subscription message).
 
-## HTTP methods present
+Kalshi's authenticated endpoints (`GET /markets/{ticker}/orderbook`, and all WebSocket channels) are never called anywhere in the codebase. Verified both by the automated grep/method-existence tests and by manual review.
 
-- Internal API (`app/api/health.py`): `GET` only. CORS in `app/main.py` is configured with `allow_methods=["GET"]`.
-- External clients: none implemented yet.
+## HTTP/WS methods present
+
+- Internal API (`app/api/health.py`): `GET` only.
+- Kalshi client: `GET` only, all four methods confirmed public (`security: []` in Kalshi's own OpenAPI spec, verified 2026-07-22).
+- Binance client: `GET` only.
+- Binance WebSocket: receive-only (`ReadOnlyWebSocketClient` never sends a message; the raw stream URL starts emitting on connect).
 
 ## Exposed routes
 
-- `GET /api/v1/health`
-- `GET /api/v1/readiness`
-- `GET /api/v1/system/status`
-
-No write routes exist. No trading-related routes exist.
+Unchanged from Phase 1: `GET /api/v1/health`, `GET /api/v1/readiness`, `GET /api/v1/system/status`. No write routes exist. No trading-related routes exist.
 
 ## Result
 
-**PASS** — no order-execution code, no write verbs against external domains, no private-account access, no trading credentials in configuration. This result will be re-verified after Phase 3 introduces real Kalshi/Binance clients.
+**PASS** — no order-execution code, no write verbs against external domains, no WebSocket send calls, no private-account access, no trading credentials in configuration, no use of Kalshi's authenticated order-book or WebSocket endpoints. This result will be re-verified after Phase 4 wires these clients into a running ingestion process, and again at the Phase 10 final audit.
 
 ## Justified exceptions
 
-None so far.
+None so far. The deliberate omission of Kalshi's order-book endpoint is documented in `docs/DECISIONES_ARQUITECTONICAS.md` (D7) and `docs/FUENTES_DE_DATOS.md`.

@@ -22,9 +22,15 @@ class Settings(BaseSettings):
     # Base de datos
     database_url: str = Field(default="sqlite+aiosqlite:///./data/kalshiguard.db")
 
-    # Kalshi (solo lectura pública)
-    kalshi_base_url: str = Field(default="https://api.elections.kalshi.com/trade-api/v2")
-    kalshi_ws_url: str = Field(default="wss://api.elections.kalshi.com/trade-api/ws/v2")
+    # Kalshi (solo lectura pública). Verificado contra docs.kalshi.com el 2026-07-22:
+    # el host recomendado actual es external-api.kalshi.com (el host de
+    # api.elections.kalshi.com sigue funcionando, solo por compatibilidad).
+    kalshi_base_url: str = Field(default="https://external-api.kalshi.com/trade-api/v2")
+    # KALSHI_WS_URL existe por la sección 13, pero KalshiGuard no lo usa: toda la
+    # API de WebSocket de Kalshi exige autenticación incluso para canales de datos
+    # públicos, y la sección 9.1 prohíbe usar endpoints privados. Ver
+    # docs/DECISIONES_ARQUITECTONICAS.md y docs/FUENTES_DE_DATOS.md.
+    kalshi_ws_url: str = Field(default="wss://external-api-ws.kalshi.com/trade-api/ws/v2")
     kalshi_readonly_api_key_id: str = Field(default="")
     kalshi_readonly_private_key_path: str = Field(default="")
 

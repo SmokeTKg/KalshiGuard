@@ -35,3 +35,16 @@ Formato: decisión, alternativas consideradas, motivo, fase en que se tomó.
 
 **Motivo**: proyecto personal sin restricciones de licencia impuestas por el usuario; MIT es la opción menos restrictiva y más estándar para este tipo de herramienta.
 **Fase**: 1.
+
+## D7 — No usar el libro de órdenes ni el WebSocket de Kalshi
+
+**Hallazgo**: se verificó contra `docs.kalshi.com` (2026-07-22) que `GET /markets/{ticker}/orderbook` exige autenticación (`KALSHI-ACCESS-KEY`/`-SIGNATURE`/`-TIMESTAMP`), y que **toda** la API de WebSocket de Kalshi exige las mismas cabeceras firmadas incluso para canales nominalmente públicos como `ticker` o `trade`.
+**Alternativas consideradas**: (a) generar una clave de API de Kalshi restringida a lectura y usarla solo para estos dos endpoints; (b) omitirlos por completo.
+**Motivo de la decisión**: la sección 9.1 del megaprompt dice explícitamente "No uses endpoints privados", y la sección 4.1 limita los clientes de datos a "solicitudes públicas de lectura". Kalshi no ofrece una clave de API con permisos reducidos solo para lectura de mercado — cualquier clave generada autentica la cuenta completa. Usarla, aunque solo se llamara a endpoints de lectura, iría contra la letra de la sección 9.1. Se optó por (b): KalshiGuard usa exclusivamente el mejor bid/ask (disponible en la respuesta pública de `GET /markets`) en vez del libro completo, y sondeo REST en vez de WebSocket para Kalshi. Ver `docs/FUENTES_DE_DATOS.md` y `docs/LIMITACIONES.md`.
+**Fase**: 3.
+
+## D8 — Umbrales estructurados de Kalshi tienen prioridad sobre el análisis de texto
+
+**Hallazgo**: los mercados reales de la serie `KXBTC` inspeccionados siempre traen `strike_type` + `floor_strike`/`cap_strike` estructurados; el texto de `rules_primary` es human-readable pero redundante con esos campos.
+**Motivo**: usar el campo estructurado es estrictamente más confiable que parsear texto libre (confianza 1.0 vs. heurística). `MarketDirectionInterpreter` (fase 2) ya estaba diseñado para esta prioridad antes de conectar el cliente real; la fase 3 solo confirmó que el caso común de producción efectivamente toma ese camino.
+**Fase**: 2 (diseño) / 3 (confirmado contra datos reales).

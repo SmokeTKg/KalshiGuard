@@ -2,7 +2,7 @@
 
 > Análisis de solo lectura de mercados de Bitcoin en Kalshi. No ejecuta operaciones.
 
-**Estado actual: Fase 2 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
+**Estado actual: Fase 3 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
 
 ## 1. Qué hace KalshiGuard
 
@@ -81,12 +81,14 @@ make audit-read-only
 ```
 
 Esto ejecuta `backend/tests/test_read_only_guard.py`, que:
-1. Verifica que `ReadOnlyHttpClient` rechace `POST`/`PUT`/`PATCH`/`DELETE`.
-2. Recorre todo el código del backend en busca de verbos de escritura HTTP cerca de referencias a Kalshi o Binance.
+1. Verifica que `ReadOnlyHttpClient` y `ReadOnlyWebSocketClient` rechacen métodos de escritura.
+2. Recorre todo el código del backend en busca de verbos de escritura HTTP/WebSocket cerca de referencias a Kalshi o Binance.
+3. Verifica que `KalshiClient` no tenga ningún método de libro de órdenes (ese endpoint exige autenticación; ver `docs/FUENTES_DE_DATOS.md`).
 
 ## 11. Limitaciones actuales
 
-- No hay ingesta real de Kalshi ni de Binance todavía (fase 3).
+- Los clientes de Kalshi y Binance existen y están verificados contra producción real (fase 3), pero nada los ejecuta todavía de forma continua ni persiste lo que reciben — eso es la fase 4 (ingesta).
+- Kalshi no expone el libro de órdenes completo ni WebSocket sin autenticación; KalshiGuard usa solo el mejor bid/ask público. Ver `docs/LIMITACIONES.md`.
 - No hay modelo entrenado; cualquier futura pantalla de decisión mostrará `VALIDACIÓN EN CURSO` hasta que existan mercados resueltos.
 - Docker no se ha probado en este entorno.
 - La mayoría de los documentos listados en la especificación original (`docs/VARIABLES.md`, `docs/CALIBRACION.md`, `docs/DERIVA.md`, etc.) todavía no existen porque documentarían funcionalidad que aún no se construyó. Se crearán en la fase correspondiente para que la documentación siempre describa código real.

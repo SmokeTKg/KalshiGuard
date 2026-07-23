@@ -39,10 +39,20 @@ frontend (React + TS + Vite)  --GET-->  backend (FastAPI)  --GET-->  [Kalshi, Bi
 - `direction_translation.py`: traduce una dirección esperada de Bitcoin (SUBE/BAJA) al lado favorecido de un mercado (SÍ/NO/ninguno), como función pura basada en el tipo de evento y el comparador.
 - 24 pruebas cubriendo múltiples formulaciones de mercado (umbral simple, rango, toque de nivel, cambio porcentual, métricas no direccionales, activos no-Bitcoin, señales contradictorias, datos estructurados).
 
+## Clientes de datos (`backend/app/clients/`, fase 3)
+
+- `kalshi_client.py`: `KalshiClient`, envoltorio de solo lectura sobre `GET /markets`, `GET /markets/{ticker}`, `GET /events` y `GET /series/{s}/markets/{t}/candlesticks` — todos públicos. Deliberadamente sin método de libro de órdenes (ver `docs/FUENTES_DE_DATOS.md` y decisión D7).
+- `kalshi_mapper.py`: traduce la forma real de un mercado de Kalshi a `RawMarketInput` (fase 2), priorizando `strike_type`/`floor_strike`/`cap_strike` sobre el texto.
+- `binance_client.py`: `BinanceClient`, envoltorio de solo lectura sobre `GET /api/v3/ticker/bookTicker`, `/api/v3/depth`, `/api/v3/klines`.
+- `binance_orderbook.py`: `LocalOrderBook` reconstruye el libro de órdenes de Binance siguiendo el procedimiento oficial de sincronización (instantánea + diferencias, validación de continuidad, detección de huecos, resincronización); `subscribe_diff_depth` se suscribe al stream público sin enviar nunca un mensaje de escritura.
+- `app/security/readonly_websocket_client.py`: capa WebSocket que solo puede recibir (sección 4.1), análoga a `ReadOnlyHttpClient`.
+- 34 pruebas nuevas (69 en total): clientes HTTP contra `httpx.MockTransport` con una captura real de Kalshi, sincronización del libro de Binance con eventos sintéticos y con la forma real de payload, guarda WebSocket de solo lectura, y una prueba end-to-end que interpreta un mercado real de Kalshi con `MarketDirectionInterpreter`.
+- Verificado además, manualmente y una sola vez, contra producción real (no solo con mocks): `KalshiClient` descargó mercados reales de `KXBTC` y los interpretó correctamente; `BinanceClient` obtuvo el bid/ask real y una instantánea real del libro de BTCUSDT. Ver `docs/FUENTES_DE_DATOS.md`.
+
 ## Lo que deliberadamente no existe todavía
 
-- Clientes de Kalshi/Binance (fase 3).
 - Cualquier tabla de dominio (`markets`, `market_snapshots`, `decision_records`, etc. — fase 4 y siguientes).
+- Orquestación en vivo de la ingesta (cuándo pedir instantáneas, reconectar, persistir — fase 4). Los clientes y el sincronizador del libro de órdenes son piezas probadas de forma aislada; nada los ejecuta todavía de forma continua.
 - Cualquier variable, modelo, calibración o motor de decisión (fases 5 a 9).
 
 ## Verificado vs. no verificado

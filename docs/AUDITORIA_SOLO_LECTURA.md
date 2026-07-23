@@ -1,39 +1,42 @@
 # Auditoría de solo lectura
 
-Versión en español de [`READ_ONLY_AUDIT.md`](../READ_ONLY_AUDIT.md), generada al final de la fase 1. Se regenerará al final de cada fase que toque clientes de red, especialmente la fase 3 (clientes de Kalshi/Binance) y la fase 10 (auditoría final).
+Versión en español de [`READ_ONLY_AUDIT.md`](../READ_ONLY_AUDIT.md), regenerada al final de la fase 3 (clientes de Kalshi/Binance). Generada anteriormente al final de la fase 1 (estado vacío, sin clientes todavía).
 
 ## Método
 
 - Automático: `backend/tests/test_read_only_guard.py`, ejecutado con `make audit-read-only`.
-  - Confirma que `app/security/readonly_http_client.py` lanza `ReadOnlyViolationError` ante `post`/`put`/`patch`/`delete`.
-  - Busca en todos los archivos de `backend/app/**/*.py` verbos de escritura HTTP (`.post(`, `.put(`, `.patch(`, `.delete(`) junto a las cadenas `kalshi` o `binance`.
-- Manual: lectura completa de todos los archivos bajo `backend/app/` al momento de esta auditoría.
+  - `ReadOnlyHttpClient` y `ReadOnlyWebSocketClient` lanzan `ReadOnlyViolationError` ante verbos/métodos de escritura (`post`/`put`/`patch`/`delete`/`request`/`stream`/`send`/`send_text`/`send_bytes`).
+  - Busca en todos los archivos de `backend/app/**/*.py` verbos de escritura HTTP (`.post(`, `.put(`, `.patch(`, `.delete(`) y llamadas `ws*.send(` en cualquier parte del backend.
+  - Verifica que `KalshiClient` no defina ningún método con "orderbook" en su nombre (ese endpoint exige autenticación — ver abajo).
+- Manual: lectura completa de todos los archivos bajo `backend/app/clients/` y `backend/app/security/` al momento de esta auditoría.
 
 ## Archivos revisados
 
-Todos los archivos bajo `backend/app/` en la fase 1: `main.py`, `config.py`, `logging_config.py`, `api/health.py`, `domain/enums.py`, `models/base.py`, `presentation/spanish_dictionary.py`, `security/readonly_http_client.py`.
+Todos los archivos bajo `backend/app/` en la fase 3, en particular los nuevos `app/clients/kalshi_client.py`, `app/clients/kalshi_mapper.py`, `app/clients/binance_client.py`, `app/clients/binance_orderbook.py`, y `app/security/readonly_websocket_client.py`.
 
 ## Dominios externos referenciados
 
-Ninguno todavía. La fase 1 no contiene código de cliente de Kalshi ni de Binance: `KALSHI_BASE_URL`, `KALSHI_WS_URL`, `BINANCE_BASE_URL` y `BINANCE_WS_URL` existen solo como valores de configuración en `.env.example` / `app/config.py` y no se usan en ninguna solicitud todavía.
+- `external-api.kalshi.com` (REST, solo endpoints públicos: `/markets`, `/markets/{ticker}`, `/events`, `/series/{s}/markets/{t}/candlesticks`).
+- `api.binance.com` (REST: `/api/v3/ticker/bookTicker`, `/api/v3/depth`, `/api/v3/klines`).
+- `stream.binance.com:9443` (WebSocket, solo suscripción y recepción — URL de stream único, nunca envía un mensaje de suscripción).
 
-## Métodos HTTP presentes
+Los endpoints autenticados de Kalshi (`GET /markets/{ticker}/orderbook`, y todos los canales de WebSocket) nunca se llaman en ninguna parte del código. Verificado tanto por las pruebas automáticas de grep/existencia de métodos como por revisión manual.
 
-- API interna (`app/api/health.py`): solo `GET`. El CORS en `app/main.py` está configurado con `allow_methods=["GET"]`.
-- Clientes externos: ninguno implementado todavía.
+## Métodos HTTP/WS presentes
+
+- API interna (`app/api/health.py`): solo `GET`.
+- Cliente de Kalshi: solo `GET`, los cuatro métodos confirmados públicos (`security: []` en el propio esquema OpenAPI de Kalshi, verificado el 2026-07-22).
+- Cliente de Binance: solo `GET`.
+- WebSocket de Binance: solo recepción (`ReadOnlyWebSocketClient` nunca envía un mensaje; la URL de stream crudo empieza a emitir en cuanto se conecta).
 
 ## Rutas expuestas
 
-- `GET /api/v1/health`
-- `GET /api/v1/readiness`
-- `GET /api/v1/system/status`
-
-No existen rutas de escritura. No existen rutas relacionadas con trading.
+Sin cambios respecto a la fase 1: `GET /api/v1/health`, `GET /api/v1/readiness`, `GET /api/v1/system/status`. No existen rutas de escritura. No existen rutas relacionadas con trading.
 
 ## Resultado
 
-**APROBADA** — no hay código de ejecución de órdenes, no hay verbos de escritura contra dominios externos, no hay acceso a cuentas privadas, no hay credenciales de trading en la configuración. Este resultado se reverificará después de que la fase 3 introduzca clientes reales de Kalshi/Binance.
+**APROBADA** — no hay código de ejecución de órdenes, no hay verbos de escritura contra dominios externos, no hay llamadas `send` de WebSocket, no hay acceso a cuentas privadas, no hay credenciales de trading en la configuración, y no se usan los endpoints autenticados de libro de órdenes o WebSocket de Kalshi. Este resultado se reverificará después de que la fase 4 conecte estos clientes a un proceso de ingesta en ejecución, y de nuevo en la auditoría final de la fase 10.
 
 ## Excepciones justificadas
 
-Ninguna por ahora.
+Ninguna por ahora. La omisión deliberada del endpoint de libro de órdenes de Kalshi está documentada en `docs/DECISIONES_ARQUITECTONICAS.md` (D7) y `docs/FUENTES_DE_DATOS.md`.

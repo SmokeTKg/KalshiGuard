@@ -34,7 +34,7 @@ Cada fase termina con: verificación ejecutable, actualización de este document
 - [x] **Fase 0** — Inspección y plan. *(este documento)*
 - [x] **Fase 1** — Base del monorepositorio: backend/frontend arrancables, configuración tipada, Docker, base de datos, migraciones, calidad de código, CI mínimo.
 - [x] **Fase 2** — Dominio: entidades, estados, tipos, `MarketDirectionInterpreter`, reglas direccionales, pruebas.
-- [ ] **Fase 3** — Clientes de datos: Kalshi, Binance, reconexión, validación, guardas de solo-lectura, pruebas.
+- [x] **Fase 3** — Clientes de datos: Kalshi, Binance, reconexión, validación, guardas de solo-lectura, pruebas.
 - [ ] **Fase 4** — Persistencia e ingesta: repositorios, servicios, tareas periódicas, calidad de datos, recuperación, índices.
 - [ ] **Fase 5** — Variables: Bitcoin, Kalshi, cruzadas, paredes, versionado, prevención de fuga.
 - [ ] **Fase 6** — Decisión inicial segura: estado de validación, probabilidad de mercado, riesgo, presentación, registro inmutable, interfaz operativa.
@@ -83,3 +83,19 @@ Construido y verificado localmente:
 - ruff, mypy y pytest en verde.
 
 No construido todavía: nada de esto se expone todavía por la API (no hay cliente de Kalshi que entregue `RawMarketInput` real — eso es la fase 3), así que el intérprete existe y está probado pero aislado del resto de la aplicación hasta la fase 4 (persistencia) y fase 6 (presentación).
+
+### Fase 3 — completada
+
+Construido y verificado, incluyendo contra producción real:
+
+- `KalshiClient`: `GET /markets`, `/markets/{ticker}`, `/events`, `/series/{s}/markets/{t}/candlesticks` — los cuatro públicos, verificados contra `docs.kalshi.com` el 2026-07-22. **Decisión importante**: `GET /markets/{ticker}/orderbook` y toda la API de WebSocket de Kalshi exigen autenticación incluso para datos públicos; por la sección 9.1 ("no uses endpoints privados"), KalshiGuard no los usa. Se documentó en `docs/FUENTES_DE_DATOS.md` y `docs/DECISIONES_ARQUITECTONICAS.md` (D7), y se agregó una prueba automática que falla si alguien agrega un método de libro de órdenes a `KalshiClient` sin revisar esa decisión.
+- `kalshi_mapper.py`: mapea la forma real de un mercado de Kalshi (capturada en `tests/fixtures/kalshi_markets_open.json`) a `RawMarketInput`; prioriza `strike_type`/`floor_strike`/`cap_strike` estructurados sobre el texto, tal como `MarketDirectionInterpreter` ya esperaba desde la fase 2.
+- `BinanceClient`: `bookTicker`, `depth`, `klines` — verificado contra `developers.binance.com` y contra producción real.
+- `LocalOrderBook` / `subscribe_diff_depth` (`binance_orderbook.py`): reconstrucción del libro de órdenes de Binance con el procedimiento oficial de sincronización (instantánea + diferencias, validación `U`/`u`, detección de huecos, resincronización), probado exhaustivamente con casos sintéticos (flujo normal, buffering previo a la instantánea, descarte de eventos viejos, huecos en vivo y al cargar instantánea, resync completo).
+- `ReadOnlyWebSocketClient` (`app/security/`): capa WebSocket de solo recepción, análoga a `ReadOnlyHttpClient` (sección 4.1).
+- **Verificación manual contra producción** (no solo mocks): se ejecutó `KalshiClient` real contra `external-api.kalshi.com`, descargando mercados reales de la serie `KXBTC` e interpretándolos de punta a punta con `MarketDirectionInterpreter`; se ejecutó `BinanceClient` real contra `api.binance.com`, obteniendo el bid/ask real y una instantánea real del libro de BTCUSDT. Ambos confirmados funcionando con datos de producción, no simulados.
+- 34 pruebas nuevas (69 en total de backend); las pruebas automatizadas usan `httpx.MockTransport` con la captura real de Kalshi (no llamadas de red en CI, para no depender de la disponibilidad de terceros).
+- Nuevos documentos: `docs/FUENTES_DE_DATOS.md`, `docs/LIMITACIONES.md`; `docs/DECISIONES_ARQUITECTONICAS.md` y `docs/ARQUITECTURA.md` ampliados; `READ_ONLY_AUDIT.md`/`docs/AUDITORIA_SOLO_LECTURA.md` regenerados.
+- ruff, mypy y pytest en verde.
+
+No construido todavía: la orquestación en vivo de la ingesta (cuándo pedir instantáneas, reconectar, persistir observaciones) — eso es la fase 4. Los clientes y el sincronizador del libro existen y están probados de forma aislada, pero nada los ejecuta todavía de forma continua ni los persiste.

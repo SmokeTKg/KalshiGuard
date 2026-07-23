@@ -1,0 +1,29 @@
+# Limitaciones conocidas
+
+Se amplía al final de cada fase. Solo describe limitaciones reales del código existente, no limitaciones hipotéticas de funcionalidad futura.
+
+## Kalshi: sin libro de órdenes completo (fase 3)
+
+`GET /markets/{ticker}/orderbook` exige autenticación, y toda la API de WebSocket de Kalshi exige autenticación incluso para datos nominalmente públicos. La sección 9.1 del megaprompt prohíbe usar endpoints privados, así que KalshiGuard nunca los usa. En su lugar, usa el mejor precio de compra/venta y su tamaño (`yes_bid_dollars`, `yes_ask_dollars`, `yes_bid_size_fp`, `yes_ask_size_fp`), disponibles en la respuesta pública de `GET /markets`.
+
+**Consecuencia práctica**: las variables de "profundidad total del libro" y "pendiente del libro" (sección 18) no podrán calcularse con múltiples niveles de precio para Kalshi como sí se hará para Binance; se calcularán con la profundidad de un solo nivel (mejor bid/ask). Esto se documentará explícitamente donde corresponda cuando se implementen esas variables (fase 5), y `DataQualityService` (fase 4) deberá tenerlo en cuenta al evaluar la calidad de la señal de liquidez de Kalshi.
+
+## Kalshi: sondeo, no tiempo real
+
+Sin WebSocket disponible, los datos de Kalshi se actualizan por sondeo periódico (`MARKET_REFRESH_SECONDS`), no en tiempo real. Es una limitación aceptable para mercados de Bitcoin de Kalshi (que no cierran en milisegundos), pero significa que `STALE_KALSHI_SECONDS` debe configurarse de forma coherente con el intervalo de sondeo real, no asumir la frescura que sí tiene el stream de Binance.
+
+## Intérprete de reglas basado en heurísticas (fase 2, ver `docs/INTERPRETACION_DE_MERCADOS.md`)
+
+`MarketDirectionInterpreter` prioriza los umbrales estructurados de Kalshi (`strike_type`/`floor_strike`/`cap_strike`) cuando existen, que es el caso observado en todos los mercados reales de la serie `KXBTC` inspeccionados hasta ahora. El análisis de texto libre es un respaldo para cuando esos campos faltan o para otros formatos de mercado no vistos todavía; no ha sido validado contra una muestra amplia de formulaciones reales fuera de esta serie.
+
+## Simplificación de comparadores con igualdad
+
+Kalshi distingue `greater` de `greater_or_equal` (y `less` de `less_or_equal`), pero el dominio de KalshiGuard solo tiene `GREATER_THAN`/`LESS_THAN`. Se tratan como equivalentes bajo el supuesto de que la probabilidad de que el precio de cierre sea exactamente igual al umbral es, en la práctica, cero para un activo continuo como Bitcoin. No se ha observado ningún mercado real con `strike_type` `functional`, `custom` o `structured`; si aparecen, caerán al análisis de texto y probablemente se marcarán `MERCADO NO COMPATIBLE` hasta que se investiguen específicamente.
+
+## Sin verificación en Docker
+
+Ver `docs/ARQUITECTURA.md` — Docker no está disponible en este entorno de desarrollo, así que `docker-compose.yml` y los `Dockerfile` no se han ejecutado, solo revisado por inspección.
+
+## Sin modelo entrenado todavía
+
+No aplica hasta la fase 8; se documentará ahí en detalle. Mientras tanto, cualquier futura pantalla de decisión mostrará `VALIDACIÓN EN CURSO` de forma legítima.

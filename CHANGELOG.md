@@ -1,5 +1,15 @@
 # Changelog
 
+## Fase 3 — Clientes de datos (Kalshi, Binance)
+
+- `KalshiClient`: cliente de solo lectura sobre los cuatro endpoints públicos de Kalshi (mercados, mercado individual, eventos, velas). Sin método de libro de órdenes: ese endpoint y toda la API de WebSocket de Kalshi exigen autenticación, y la sección 9.1 prohíbe usar endpoints privados (decisión documentada en `docs/DECISIONES_ARQUITECTONICAS.md`, D7).
+- `kalshi_mapper.py`: traduce mercados reales de Kalshi a `RawMarketInput`, priorizando umbrales estructurados (`strike_type`/`floor_strike`/`cap_strike`) sobre texto.
+- `BinanceClient`: bookTicker, depth snapshot, klines.
+- `LocalOrderBook` / `subscribe_diff_depth`: reconstrucción del libro de órdenes de Binance con validación de continuidad de secuencia, detección de huecos y resincronización, siguiendo el procedimiento oficial de Binance.
+- `ReadOnlyWebSocketClient`: capa WebSocket de solo recepción.
+- Verificado contra producción real (no solo mocks): descarga real de mercados `KXBTC` de Kalshi interpretados de punta a punta, y bid/ask + instantánea real de BTCUSDT en Binance.
+- 34 pruebas nuevas (69 en total); nuevos documentos `docs/FUENTES_DE_DATOS.md`, `docs/LIMITACIONES.md`.
+
 ## Fase 2 — Dominio y MarketDirectionInterpreter
 
 - `RawMarketInput` / `NormalizedMarket`: entidades de dominio independientes de proveedor (sección 7).

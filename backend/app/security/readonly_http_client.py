@@ -31,8 +31,14 @@ class ReadOnlyHttpClient:
         base_url: str,
         timeout: float = 10.0,
         headers: dict[str, str] | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self._client = httpx.AsyncClient(base_url=base_url, timeout=timeout, headers=headers or {})
+        """`transport` permite inyectar un `httpx.MockTransport` en pruebas
+        (ver `backend/tests/fixtures/`) sin abrir conexiones de red reales."""
+
+        self._client = httpx.AsyncClient(
+            base_url=base_url, timeout=timeout, headers=headers or {}, transport=transport
+        )
 
     async def get(self, path: str, params: dict[str, Any] | None = None) -> httpx.Response:
         response = await self._client.get(path, params=params)
