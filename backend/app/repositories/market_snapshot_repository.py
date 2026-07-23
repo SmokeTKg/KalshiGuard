@@ -105,3 +105,15 @@ class MarketSnapshotRepository:
             .limit(1)
         )
         return result.scalar_one_or_none()
+
+    async def latest_received_timestamp(self) -> datetime | None:
+        """Antigüedad de la observación más reciente entre todos los mercados
+        (sección 37: estado del sistema — usa `received_timestamp`, cuándo la
+        obtuvimos nosotros, no `provider_timestamp`)."""
+
+        result = await self._session.execute(
+            select(MarketSnapshot.received_timestamp)
+            .order_by(MarketSnapshot.received_timestamp.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()

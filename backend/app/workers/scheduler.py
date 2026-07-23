@@ -28,11 +28,7 @@ from app.workers.ingestion_jobs import IngestionJobs
 def build_scheduler(
     settings: Settings, session_factory: async_sessionmaker[AsyncSession]
 ) -> AsyncIOScheduler:
-    jobs = IngestionJobs(
-        session_factory=session_factory,
-        kalshi_base_url=settings.kalshi_base_url,
-        binance_base_url=settings.binance_base_url,
-    )
+    jobs = IngestionJobs(session_factory=session_factory, settings=settings)
 
     def grace(interval_seconds: int) -> int:
         return max(10, interval_seconds // 2)
@@ -82,5 +78,14 @@ def build_scheduler(
         max_instances=1,
         coalesce=True,
         misfire_grace_time=grace(settings.binance_candles_refresh_seconds),
+    )
+    scheduler.add_job(
+        jobs.run_decision_cycle,
+        "interval",
+        seconds=settings.decision_refresh_seconds,
+        id="decision_cycle",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=grace(settings.decision_refresh_seconds),
     )
     return scheduler

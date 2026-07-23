@@ -14,6 +14,7 @@ from app.models import (
     binance_tick,  # noqa: F401
     candle,  # noqa: F401
     data_quality_event,  # noqa: F401
+    decision_record,  # noqa: F401
     feature_vector,  # noqa: F401
     market,  # noqa: F401
     market_snapshot,  # noqa: F401

@@ -1,4 +1,4 @@
-# Arquitectura (estado al final de la fase 1)
+# Arquitectura (estado al final de la fase 6)
 
 Este documento describe únicamente lo que existe en el código hoy. Se ampliará al final de cada fase; no anticipa componentes que todavía no se han escrito.
 
@@ -69,9 +69,24 @@ frontend (React + TS + Vite)  --GET-->  backend (FastAPI)  --GET-->  [Kalshi, Bi
 - 93 pruebas nuevas (196 en total): cada función matemática verificada con valores calculados a mano, más una prueba de integración de `build_feature_vector` con datos realistas, y una verificación manual adicional con datos reales leídos de la base de datos poblada por la ingesta en vivo.
 - **Tercer bug real de concurrencia/persistencia** encontrado por esa misma verificación: SQLite no conserva `tzinfo` en columnas `DateTime(timezone=True)`, lo que rompía cualquier comparación entre un timestamp leído de la base de datos y uno "aware" recién creado. Corregido de raíz con `app/models/types.py::UTCDateTime` (un `TypeDecorator` que normaliza a UTC en ambos sentidos), aplicado a los ocho modelos existentes, sin requerir migración.
 
+## Decisión, riesgo y presentación (`backend/app/services/`, `presentation/`, `api/markets.py`, `api/decisions.py`, fase 6)
+
+- `ProbabilityService` + `NoChampionModel` (sección 29): sin ningún modelo entrenado todavía (fase 8), `NoChampionModel.predict` siempre devuelve `None`; `ProbabilityService.assess` lo traduce en `available=False` con el motivo `NO_CHAMPION_MODEL`, nunca en una probabilidad simulada.
+- `MarketProbabilityService` (sección 27) y `compute_edge`: probabilidad de mercado a partir del punto medio de Kalshi, coste efectivo conservador (`yes_ask`/`no_ask`, no el punto medio), y la fórmula de ventaja de la sección 27; marca profundidad baja o diferencial amplio como no confiable.
+- `RiskAssessmentService` (sección 24): `ALTO`/`MEDIO`/`BAJO` combinando compatibilidad, calidad de datos, cercanía al cierre, régimen de volatilidad, incertidumbre y desacuerdo modelo-mercado.
+- `DecisionEngine` (sección 29): cadena pseudológica ordenada de retornos tempranos — compatibilidad → mercado abierto → calidad de datos → modelo disponible → riesgo → incertidumbre → fiabilidad del precio de mercado → ventaja suficiente → traducción a dirección/lado.
+- `DecisionOrchestrator`: la única pieza que reconstruye un `NormalizedMarket` desde una fila de `Market` persistida (recalcula `favorable_direction_yes/no` con `domain/direction_translation.py::compute_favorable_directions` en vez de guardarlos, para que nunca puedan desincronizarse), y une variables + calidad + probabilidad + riesgo + motor de decisión en `run_for_market`, persistiendo un `DecisionRecord` inmutable por cada ejecución. La tarea periódica `decision_cycle` la ejecuta para cada mercado abierto y compatible.
+- `models/decision_record.py` + `repositories/decision_record_repository.py` (tabla `decision_records`, migración `0c50983d4cb8`): solo inserción; `attach_resolution` (reservado para la fase 7) es la única excepción, y solo toca los campos de resolución, nunca la predicción original.
+- `presentation/decision_presentation_service.py` + `presentation/reason_texts.py`: la única frontera de seguridad que produce el contrato JSON exacto de la sección 32 — todo en español, redondeado (sección 55), máximo 3 razones, sin fugar nombres de features ni información de campeón/retador.
+- `api/markets.py` / `api/decisions.py`: `GET /markets`, `GET /markets/{id}`, `GET /markets/{id}/presentation`, `GET /decisions/latest`, `GET /decisions/history`; sin `market_id` explícito, seleccionan automáticamente el primer mercado abierto y compatible (simplificación deliberada frente al scoring de prioridad de la sección 53).
+- Frontend: `PaginaPrincipal.tsx` consume `useDecisionPresentation` (refresco cada 15s) y muestra resultado, probabilidad, ventaja, riesgo y calidad de datos, con divulgación progresiva de las razones tras el botón "Ver por qué" (sección 37).
+- **Bug real de severidad alta, encontrado solo por verificación en vivo contra producción** (los datos sintéticos de las pruebas usan el mismo timestamp para "proveedor" y "recibido", así que nunca lo habrían revelado): `DecisionOrchestrator` medía la frescura de Kalshi con `provider_timestamp` (el `updated_time` de Kalshi — cuándo cambió el **precio**) en vez de `received_timestamp` (cuándo lo obtuvimos nosotros). Como la mayoría de los mercados de rango de BTC no reprecian cada 30 segundos, esto marcaba `STALE_DATA` de forma permanente en casi todos los mercados sanos, forzando el 100 % de las decisiones a `FALTAN DATOS` sin importar cuántos ciclos de ingesta pasaran. Corregido usando `received_timestamp`; verificado en vivo que tras la corrección aparecen los resultados `VALIDACIÓN EN CURSO` esperados. Ver `docs/PLAN_DE_IMPLEMENTACION.md`, registro de la fase 6.
+- **Segundo bug real, misma verificación**: `/system/status` seguía siendo el stub de la fase 1 (siempre `False`/`False`/`False`). Corregido conectándolo a `MarketSnapshotRepository.latest_received_timestamp()` y `BinanceRepository.latest_tick()` reales.
+
 ## Lo que deliberadamente no existe todavía
 
-- Cualquier modelo, calibración o motor de decisión (fases 6 a 9).
+- Resolución de mercados cerrados, evaluación de calibración y modelos entrenados (fases 7 y 8): `NoChampionModel` sigue siendo la única implementación de `ChampionModelPort`.
+- Deriva, reentrenamiento controlado y rollback (fase 9).
 - Variables de flujo de Binance (sección 16.4: requieren el stream de operaciones agregadas, no implementado) y profundidad multinivel de Kalshi (limitación de autenticación, ver `docs/LIMITACIONES.md`).
 - Retraso aparente entre proveedores y sensibilidad de Kalshi al subyacente (sección 19): requerirían una regresión de correlación cruzada entre series independientes; no se aproximaron de forma poco confiable.
 - Un cliente WebSocket de Binance conectado de forma continua dentro del proceso de ingesta: `subscribe_diff_depth` (fase 3) existe y está probado, pero el ciclo periódico actual resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS` en vez de mantener una conexión persistente. Es una simplificación deliberada — ver `docs/RECUPERACION.md` — que podría mejorarse en una fase posterior si la latencia de segundos resulta insuficiente para las variables de la fase 5.

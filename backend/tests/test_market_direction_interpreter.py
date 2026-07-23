@@ -10,7 +10,10 @@ from decimal import Decimal
 
 import pytest
 
-from app.domain.direction_translation import translate_direction_to_side
+from app.domain.direction_translation import (
+    compute_favorable_directions,
+    translate_direction_to_side,
+)
 from app.domain.entities import NormalizedMarket, RawMarketInput
 from app.domain.enums import Comparator, EventType, FavoredSide, MarketCompatibility, PriceDirection
 from app.domain.market_direction_interpreter import MarketDirectionInterpreter
@@ -247,3 +250,43 @@ def test_tabla_de_traduccion_completa(
         interpretation_confidence=0.9,
     )
     assert translate_direction_to_side(direction, market).favored_side == expected_side
+
+
+class TestComputeFavorableDirections:
+    def _market(self, comparator: Comparator | None, event_type: EventType) -> NormalizedMarket:
+        return NormalizedMarket(
+            asset="BTC",
+            event_type=event_type,
+            comparator=comparator,
+            threshold=Decimal("100000"),
+            threshold_high=None,
+            window_start=OPEN,
+            window_end=CLOSE,
+            resolution_source="Kalshi",
+            favorable_direction_yes=None,
+            favorable_direction_no=None,
+            horizon_seconds=None,
+            compatibility=MarketCompatibility.COMPATIBLE,
+            incompatibility_reason=None,
+            interpretation_confidence=0.9,
+        )
+
+    def test_greater_than_maps_up_to_yes(self) -> None:
+        market = self._market(Comparator.GREATER_THAN, EventType.PRICE_ABOVE_THRESHOLD_AT_CLOSE)
+        favorable_yes, favorable_no = compute_favorable_directions(market)
+        assert favorable_yes == PriceDirection.UP
+        assert favorable_no == PriceDirection.DOWN
+
+    def test_less_than_maps_down_to_yes(self) -> None:
+        market = self._market(Comparator.LESS_THAN, EventType.PRICE_BELOW_THRESHOLD_AT_CLOSE)
+        favorable_yes, favorable_no = compute_favorable_directions(market)
+        assert favorable_yes == PriceDirection.DOWN
+        assert favorable_no == PriceDirection.UP
+
+    def test_range_market_has_no_favorable_direction(self) -> None:
+        market = self._market(Comparator.BETWEEN, EventType.PRICE_WITHIN_RANGE)
+        assert compute_favorable_directions(market) == (None, None)
+
+    def test_touch_level_has_no_favorable_direction(self) -> None:
+        market = self._market(None, EventType.TOUCH_LEVEL_BEFORE_DATE)
+        assert compute_favorable_directions(market) == (None, None)

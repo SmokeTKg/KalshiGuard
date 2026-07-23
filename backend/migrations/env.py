@@ -16,6 +16,7 @@ from app.models import (  # noqa: F401  (necesarios para el registro de metadata
     binance_tick,
     candle,
     data_quality_event,
+    decision_record,
     feature_vector,
     market,
     market_snapshot,
@@ -28,6 +29,13 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
+
+# Nota para revisiones futuras generadas con --autogenerate: si una columna usa
+# `UTCDateTime` (app/models/types.py), Alembic renderiza el tipo cualificado
+# (`app.models.types.UTCDateTime(...)`) pero NO agrega el import
+# correspondiente al archivo de migración generado — hay que añadirlo a mano
+# (`import app.models.types`) o la migración falla con `NameError: name 'app'
+# is not defined` al ejecutarla.
 
 
 def run_migrations_offline() -> None:

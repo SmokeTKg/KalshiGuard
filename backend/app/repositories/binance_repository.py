@@ -181,6 +181,15 @@ class BinanceRepository:
         )
         return list(result.scalars().all())
 
+    async def latest_tick(self, *, symbol: str) -> BinanceTick | None:
+        result = await self._session.execute(
+            select(BinanceTick)
+            .where(BinanceTick.symbol == symbol)
+            .order_by(BinanceTick.received_timestamp.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
+
     async def list_recent_ticks(
         self, *, symbol: str, before: datetime, limit: int = 500
     ) -> list[BinanceTick]:

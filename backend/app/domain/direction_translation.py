@@ -78,3 +78,22 @@ def translate_direction_to_side(
         favored_side=side,
         explanation=_explanation_for(direction, side),
     )
+
+
+def compute_favorable_directions(
+    market: NormalizedMarket,
+) -> tuple[PriceDirection | None, PriceDirection | None]:
+    """`(direccion_favorable_si, direccion_favorable_no)` para `market`.
+
+    Función pura de `event_type`/`comparator` — nunca necesita guardarse por
+    separado: cualquier código que reconstruya un `NormalizedMarket` a partir
+    de columnas persistidas (p. ej. la fase 6 al leer un `Market` de la base
+    de datos) puede recalcularla en vez de depender de un campo adicional.
+    """
+
+    up_translation = translate_direction_to_side(PriceDirection.UP, market)
+    if up_translation.favored_side is None:
+        return None, None
+    if up_translation.favored_side == FavoredSide.YES:
+        return PriceDirection.UP, PriceDirection.DOWN
+    return PriceDirection.DOWN, PriceDirection.UP

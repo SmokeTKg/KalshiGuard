@@ -19,9 +19,9 @@ import re
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 
-from app.domain.direction_translation import translate_direction_to_side
+from app.domain.direction_translation import compute_favorable_directions
 from app.domain.entities import NormalizedMarket, RawMarketInput
-from app.domain.enums import Comparator, EventType, FavoredSide, MarketCompatibility, PriceDirection
+from app.domain.enums import Comparator, EventType, MarketCompatibility
 
 MIN_CONFIDENCE_FOR_COMPATIBILITY = 0.6
 
@@ -151,14 +151,7 @@ class MarketDirectionInterpreter:
 
     @staticmethod
     def _with_favorable_directions(market: NormalizedMarket) -> NormalizedMarket:
-        up_translation = translate_direction_to_side(PriceDirection.UP, market)
-        if up_translation.favored_side is None:
-            favorable_yes, favorable_no = None, None
-        elif up_translation.favored_side == FavoredSide.YES:
-            favorable_yes, favorable_no = PriceDirection.UP, PriceDirection.DOWN
-        else:
-            favorable_yes, favorable_no = PriceDirection.DOWN, PriceDirection.UP
-
+        favorable_yes, favorable_no = compute_favorable_directions(market)
         return replace(
             market,
             favorable_direction_yes=favorable_yes,

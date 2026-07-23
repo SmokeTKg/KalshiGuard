@@ -178,9 +178,7 @@ def test_candle_amplitude_pct_none_when_open_is_zero() -> None:
 def test_volatility_regime_ratio_above_one_when_recent_vol_higher() -> None:
     # Ventana corta (últimos 20s) muy volátil; ventana larga (últimos 80s) más
     # tranquila en conjunto.
-    points = _points(
-        (0, "100"), (20, "100.1"), (40, "100"), (60, "100.2"), (70, "90"), (80, "110")
-    )
+    points = _points((0, "100"), (20, "100.1"), (40, "100"), (60, "100.2"), (70, "90"), (80, "110"))
     as_of = T0 + timedelta(seconds=80)
     result = compute_volatility_regime_ratio(
         points, as_of, short_window_seconds=20, long_window_seconds=80

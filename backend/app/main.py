@@ -10,7 +10,9 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.decisions import router as decisions_router
 from app.api.health import router as health_router
+from app.api.markets import router as markets_router
 from app.config import get_settings
 from app.logging_config import configure_logging, get_logger
 from app.models.base import get_session_factory
@@ -75,3 +77,5 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 
 app.include_router(health_router, prefix="/api/v1")
+app.include_router(markets_router, prefix="/api/v1")
+app.include_router(decisions_router, prefix="/api/v1")

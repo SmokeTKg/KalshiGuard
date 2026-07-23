@@ -48,6 +48,41 @@ MARKET_STATUS_TEXT: dict[MarketStatus, str] = {
     MarketStatus.RESOLVED: "RESUELTO",
 }
 
+OUTCOME_TITLE_TEXT: dict[OperationalOutcome, str] = {
+    OperationalOutcome.UP: "Se espera una subida",
+    OperationalOutcome.DOWN: "Se espera una bajada",
+    OperationalOutcome.NO_TRADE: "No conviene operar",
+    OperationalOutcome.MISSING_DATA: "Faltan datos",
+    OperationalOutcome.INCOMPATIBLE_MARKET: "Mercado no compatible",
+    OperationalOutcome.VALIDATING: "Validación en curso",
+}
+
+OUTCOME_SUMMARY_TEXT: dict[OperationalOutcome, str] = {
+    OperationalOutcome.UP: "Los datos favorecen una subida de Bitcoin.",
+    OperationalOutcome.DOWN: "Los datos favorecen una bajada de Bitcoin.",
+    OperationalOutcome.NO_TRADE: "No existe una ventaja suficiente en este momento.",
+    OperationalOutcome.MISSING_DATA: "La información está atrasada o es inconsistente.",
+    OperationalOutcome.INCOMPATIBLE_MARKET: (
+        "Las reglas de este mercado no permiten relacionarlas de forma clara con la "
+        "dirección de Bitcoin."
+    ),
+    OperationalOutcome.VALIDATING: (
+        "El modelo todavía no tiene suficiente evidencia histórica para aprobarse."
+    ),
+}
+
+RISK_HELP_TEXT: dict[RiskLevel, str] = {
+    RiskLevel.LOW: "Las condiciones actuales son relativamente estables.",
+    RiskLevel.MEDIUM: "El movimiento puede cambiar con rapidez.",
+    RiskLevel.HIGH: "Las condiciones actuales son demasiado inciertas para operar.",
+}
+
+QUALITY_HELP_TEXT: dict[DataQualityLevel, str] = {
+    DataQualityLevel.GOOD: "Los datos están actualizados y ambas fuentes coinciden.",
+    DataQualityLevel.ACCEPTABLE: "Los datos son utilizables, pero con alguna limitación menor.",
+    DataQualityLevel.INSUFFICIENT: "Los datos no son suficientes para confiar en una señal.",
+}
+
 DISCLAIMER = (
     "Esta herramienta ofrece análisis probabilístico. "
     "No garantiza resultados y no ejecuta operaciones."
@@ -88,3 +123,19 @@ def side_text(side: FavoredSide | None) -> str | None:
 
 def market_status_text(status: MarketStatus) -> str:
     return MARKET_STATUS_TEXT[status]
+
+
+def outcome_title_text(outcome: OperationalOutcome) -> str:
+    return OUTCOME_TITLE_TEXT[outcome]
+
+
+def outcome_summary_text(outcome: OperationalOutcome) -> str:
+    return OUTCOME_SUMMARY_TEXT[outcome]
+
+
+def risk_help_text(level: RiskLevel) -> str:
+    return RISK_HELP_TEXT[level]
+
+
+def quality_help_text(level: DataQualityLevel) -> str:
+    return QUALITY_HELP_TEXT[level]

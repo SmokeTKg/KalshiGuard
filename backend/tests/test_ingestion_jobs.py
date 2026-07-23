@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.config import Settings
 from app.domain.entities import NormalizedMarket
 from app.domain.enums import Comparator, EventType, MarketCompatibility, MarketStatus
 from app.models.audit_event import AuditEvent
@@ -21,11 +22,7 @@ from app.workers.ingestion_jobs import IngestionJobs
 
 
 def _jobs(session_factory: async_sessionmaker[AsyncSession]) -> IngestionJobs:
-    return IngestionJobs(
-        session_factory=session_factory,
-        kalshi_base_url="https://external-api.kalshi.com/trade-api/v2",
-        binance_base_url="https://api.binance.com",
-    )
+    return IngestionJobs(session_factory=session_factory, settings=Settings(_env_file=None))
 
 
 async def test_run_job_records_success_audit_event(

@@ -1,5 +1,14 @@
 # Changelog
 
+## Fase 6 — Decisión inicial segura y presentación
+
+- `ProbabilityService`/`NoChampionModel`, `MarketProbabilityService`/`compute_edge`, `RiskAssessmentService` y `DecisionEngine` (secciones 24, 27, 29): la cadena pseudológica completa de decisión, honesta por diseño — sin modelo entrenado todavía, el resultado es `VALIDACIÓN EN CURSO`, nunca un `SUBE`/`BAJA` simulado.
+- `DecisionOrchestrator`: une variables, calidad de datos, probabilidad, ventaja de mercado y riesgo en un ciclo por mercado, persistiendo un `DecisionRecord` inmutable (tabla `decision_records`, migración `0c50983d4cb8`).
+- `DecisionPresentationService`: contrato JSON exacto de la sección 32, español, redondeado, máximo 3 razones, sin fugar detalles internos.
+- Endpoints `GET /markets`, `/markets/{id}`, `/markets/{id}/presentation`, `/decisions/latest`, `/decisions/history`; frontend con tarjeta de decisión completa y divulgación progresiva de razones ("Ver por qué").
+- Dos bugs reales encontrados por verificación en vivo contra producción (ninguno detectable con los datos sintéticos de las pruebas unitarias): `DecisionOrchestrator` usaba el `updated_time` de Kalshi (cuándo cambió el precio del mercado) en vez de cuándo lo recibimos nosotros para medir frescura, forzando el 100 % de las decisiones a `FALTAN DATOS` de forma permanente en mercados sanos y recién sondeados; y `/system/status` seguía siendo el stub codificado de la fase 1 (`False`/`False`/`False`), ahora conectado a datos reales de ingesta.
+- 66 pruebas nuevas de backend (262 en total); frontend: `tsc`, `vitest` (6 pruebas) y `vite build` en verde.
+
 ## Fase 5 — Variables
 
 - Siete módulos de variables (Bitcoin: precio/retorno/volatilidad; libro de órdenes de Binance; baseline conceptual de paredes; Kalshi; cruzadas), orquestados en `feature_vector_builder.build_feature_vector` con versionado y hash de contenido.

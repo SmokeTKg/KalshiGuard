@@ -1,9 +1,63 @@
 from __future__ import annotations
 
-import pytest
-from httpx import ASGITransport, AsyncClient
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from app.domain.entities import NormalizedMarket
+from app.domain.enums import Comparator, EventType, MarketCompatibility, MarketStatus
 from app.main import app
+from app.models import (
+    audit_event,  # noqa: F401
+    binance_orderbook,  # noqa: F401
+    binance_tick,  # noqa: F401
+    candle,  # noqa: F401
+    data_quality_event,  # noqa: F401
+    decision_record,  # noqa: F401
+    feature_vector,  # noqa: F401
+    market,  # noqa: F401
+    market_snapshot,  # noqa: F401
+)
+from app.models.base import Base, get_session
+from app.repositories.binance_repository import BinanceRepository
+from app.repositories.market_repository import MarketRepository
+from app.repositories.market_snapshot_repository import KalshiQuote, MarketSnapshotRepository
+from app.services.decision_orchestrator import DEFAULT_SYMBOL
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+@pytest_asyncio.fixture
+async def client_with_session() -> AsyncIterator[
+    tuple[AsyncClient, async_sessionmaker[AsyncSession]]
+]:
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def override_get_session() -> AsyncIterator[AsyncSession]:
+        async with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_get_session
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client, session_factory
+
+    app.dependency_overrides.clear()
+    await engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -26,10 +80,87 @@ async def test_readiness_reports_database() -> None:
     assert "base_de_datos" in response.json()
 
 
-@pytest.mark.asyncio
-async def test_system_status_has_no_english_leakage() -> None:
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/api/v1/system/status")
+async def test_system_status_has_no_english_leakage(
+    client_with_session: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    client, _ = client_with_session
+    response = await client.get("/api/v1/system/status")
     body = response.json()
     assert body["modelo"] == "VALIDACIÓN EN CURSO"
+
+
+async def test_system_status_reports_disconnected_with_no_data(
+    client_with_session: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    client, _ = client_with_session
+    response = await client.get("/api/v1/system/status")
+    body = response.json()
+    assert body["kalshi_conectado"] is False
+    assert body["binance_conectado"] is False
+    assert body["datos_actualizados"] is False
+    assert body["ultima_actualizacion"] is None
+
+
+async def test_system_status_reports_connected_with_fresh_data(
+    client_with_session: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    client, session_factory = client_with_session
+    ahora = datetime.now(UTC)
+    async with session_factory() as session:
+        normalized = NormalizedMarket(
+            asset="BTC",
+            event_type=EventType.PRICE_ABOVE_THRESHOLD_AT_CLOSE,
+            comparator=Comparator.GREATER_THAN,
+            threshold=Decimal("100000"),
+            threshold_high=None,
+            window_start=NOW,
+            window_end=NOW,
+            resolution_source="Kalshi",
+            favorable_direction_yes=None,
+            favorable_direction_no=None,
+            horizon_seconds=None,
+            compatibility=MarketCompatibility.COMPATIBLE,
+            incompatibility_reason=None,
+            interpretation_confidence=1.0,
+        )
+        market_row = await MarketRepository(session).upsert(
+            external_ticker="KXBTC-TEST",
+            series_ticker="KXBTC",
+            title="¿Bitcoin estará por encima de $100,000?",
+            subtitle="$100,000 or above",
+            rules_text="r",
+            status=MarketStatus.OPEN,
+            normalized=normalized,
+        )
+        await session.flush()
+
+        await MarketSnapshotRepository(session).record(
+            KalshiQuote(
+                market_id=market_row.id,
+                provider_timestamp=ahora - timedelta(minutes=5),
+                yes_bid=Decimal("0.40"),
+                yes_ask=Decimal("0.45"),
+                no_bid=Decimal("0.55"),
+                no_ask=Decimal("0.60"),
+                yes_bid_size=Decimal("10"),
+                yes_ask_size=Decimal("10"),
+                last_price=Decimal("0.42"),
+                volume=Decimal("100"),
+                open_interest=Decimal("100"),
+            ),
+            received_timestamp=ahora,
+        )
+        await BinanceRepository(session).record_tick(
+            symbol=DEFAULT_SYMBOL,
+            received_timestamp=ahora,
+            bid=Decimal("65000"),
+            ask=Decimal("65001"),
+        )
+        await session.commit()
+
+    response = await client.get("/api/v1/system/status")
+    body = response.json()
+    assert body["kalshi_conectado"] is True
+    assert body["binance_conectado"] is True
+    assert body["datos_actualizados"] is True
+    assert body["ultima_actualizacion"] is not None

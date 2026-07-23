@@ -8,9 +8,19 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings, get_settings
 from app.models.base import get_session
+from app.repositories.binance_repository import BinanceRepository
+from app.repositories.market_snapshot_repository import MarketSnapshotRepository
+from app.services.decision_orchestrator import DEFAULT_SYMBOL
 
 router = APIRouter(tags=["salud"])
+
+# Ventana de tolerancia para considerar una fuente "conectada": más generosa
+# que el umbral de frescura de `DataQualityService` porque aquí se pregunta
+# "¿el sondeo periódico sigue funcionando?", no "¿este dato concreto es lo
+# bastante fresco para decidir?".
+_CONEXION_MARGEN = 3
 
 
 @router.get("/health")
@@ -34,14 +44,36 @@ async def readiness(session: AsyncSession = Depends(get_session)) -> dict[str, o
 
 
 @router.get("/system/status")
-async def system_status() -> dict[str, object]:
+async def system_status(
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, object]:
     """Estado comprensible del sistema, sin infraestructura ni secretos (sección 37)."""
 
+    now = datetime.now(UTC)
+
+    latest_kalshi = await MarketSnapshotRepository(session).latest_received_timestamp()
+    latest_tick = await BinanceRepository(session).latest_tick(symbol=DEFAULT_SYMBOL)
+    latest_binance = latest_tick.received_timestamp if latest_tick else None
+
+    kalshi_conectado = (
+        latest_kalshi is not None
+        and (now - latest_kalshi).total_seconds()
+        <= settings.market_refresh_seconds * _CONEXION_MARGEN
+    )
+    binance_conectado = (
+        latest_binance is not None
+        and (now - latest_binance).total_seconds()
+        <= settings.binance_tick_seconds * _CONEXION_MARGEN
+    )
+
+    marcas = [marca for marca in (latest_kalshi, latest_binance) if marca is not None]
+    ultima_actualizacion = max(marcas) if marcas else None
+
     return {
-        "kalshi_conectado": False,
-        "binance_conectado": False,
-        "datos_actualizados": False,
+        "kalshi_conectado": kalshi_conectado,
+        "binance_conectado": binance_conectado,
+        "datos_actualizados": kalshi_conectado and binance_conectado,
         "modelo": "VALIDACIÓN EN CURSO",
-        "ultima_actualizacion": None,
-        "nota": "Fase 1: ingesta real todavía no implementada.",
+        "ultima_actualizacion": ultima_actualizacion.isoformat() if ultima_actualizacion else None,
     }
