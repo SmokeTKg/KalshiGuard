@@ -51,7 +51,13 @@ class Settings(BaseSettings):
 
     # Calidad y riesgo
     stale_binance_seconds: int = Field(default=10, gt=0)
-    stale_kalshi_seconds: int = Field(default=30, gt=0)
+    # Debe ser mayor que MARKET_REFRESH_SECONDS (60 por defecto): las
+    # cotizaciones de Kalshi se obtienen por sondeo, así que su antigüedad
+    # normal oscila entre 0 y el intervalo de sondeo. Un umbral menor que el
+    # intervalo (el antiguo valor por defecto, 30) marcaba como atrasada una
+    # fracción de cada ciclo con datos perfectamente sanos — ver
+    # docs/LIMITACIONES.md ("sondeo, no tiempo real").
+    stale_kalshi_seconds: int = Field(default=90, gt=0)
     min_market_depth: int = Field(default=50, ge=0)
     max_market_spread: float = Field(default=0.05, gt=0)
     min_edge_points: float = Field(default=5, ge=0)

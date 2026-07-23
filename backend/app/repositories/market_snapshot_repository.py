@@ -56,18 +56,30 @@ class MarketSnapshotRepository:
     async def record(
         self, quote: KalshiQuote, received_timestamp: datetime
     ) -> MarketSnapshot | None:
-        """Persiste una observación. Devuelve `None` sin escribir nada si un
-        registro con el mismo hash de contenido para este mercado ya existe
-        (evita duplicados cuando el sondeo obtiene la misma cotización dos veces)."""
+        """Persiste una observación. Si la última instantánea de este mercado
+        tiene exactamente el mismo contenido, no inserta una fila nueva
+        (deduplicación, sección 44) pero SÍ actualiza su `received_timestamp`:
+        volver a observar una cotización que no cambió sigue siendo una
+        observación fresca y exitosa. Sin esa actualización, un mercado
+        ilíquido cuyo mejor precio no se mueve durante minutos parecía
+        "desconectado" para `DataQualityService` (que mide frescura por
+        `received_timestamp`) y toda decisión sobre él terminaba en
+        `FALTAN DATOS` — el mismo error conceptual que el arreglo de
+        `provider_timestamp` de la fase 6, una capa más abajo. Devuelve
+        `None` cuando no insertó fila nueva.
+
+        La comparación es solo contra la instantánea MÁS RECIENTE (no contra
+        cualquier fila histórica): si el precio va de A a B y vuelve a A, la
+        tercera observación inserta una fila nueva en vez de retocar la fila
+        antigua de A — el historial sigue siendo append-only salvo por el
+        refresco de frescura de la fila vigente."""
 
         content_hash = _compute_content_hash(quote)
-        existing = await self._session.execute(
-            select(MarketSnapshot).where(
-                MarketSnapshot.market_id == quote.market_id,
-                MarketSnapshot.content_hash == content_hash,
-            )
-        )
-        if existing.scalar_one_or_none() is not None:
+        latest = await self.latest_for_market(quote.market_id)
+        if latest is not None and latest.content_hash == content_hash:
+            latest.received_timestamp = received_timestamp
+            latest.provider_timestamp = quote.provider_timestamp
+            await self._session.flush()
             return None
 
         spread = quote.yes_ask - quote.yes_bid
