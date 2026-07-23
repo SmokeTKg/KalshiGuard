@@ -7,12 +7,13 @@ from decimal import Decimal
 from typing import Any
 
 import sqlalchemy as sa
-from sqlalchemy import JSON, DateTime, Numeric, String
+from sqlalchemy import JSON, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
 from app.domain.enums import Comparator, EventType, MarketCompatibility, MarketStatus
 from app.models.base import Base
+from app.models.types import UTCDateTime
 
 
 class Market(Base):
@@ -29,9 +30,9 @@ class Market(Base):
         sa.Enum(MarketStatus, native_enum=False, length=32)
     )
     asset: Mapped[str] = mapped_column(String(32))
-    open_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    close_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    resolution_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    open_time: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    close_time: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    resolution_time: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     resolution_source: Mapped[str] = mapped_column(String(512), default="")
 
     threshold: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
@@ -49,7 +50,7 @@ class Market(Base):
     # Instantánea de NormalizedMarket (sección 14.1: "representación semántica").
     semantic_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        UTCDateTime(), server_default=func.now(), onupdate=func.now()
     )

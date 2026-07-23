@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     enable_background_jobs: bool = Field(default=True)
     binance_tick_seconds: int = Field(default=5, gt=0)
     binance_orderbook_refresh_seconds: int = Field(default=10, gt=0)
+    binance_candles_refresh_seconds: int = Field(default=30, gt=0)
 
     # Calidad y riesgo
     stale_binance_seconds: int = Field(default=10, gt=0)

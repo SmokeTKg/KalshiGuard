@@ -5,6 +5,15 @@ idempotente y con bloqueo implícito (`max_instances=1`, sección 43: "Tener
 bloqueo para evitar duplicación") para que una ejecución lenta no se solape
 con la siguiente. Se puede desactivar por completo con
 `ENABLE_BACKGROUND_JOBS=false`.
+
+`misfire_grace_time` se fija explícitamente a un valor generoso (la mitad del
+intervalo del trabajo). El valor por defecto de APScheduler es de solo 1
+segundo: se comprobó en vivo contra producción que, con varios trabajos
+compitiendo por el mismo bucle de eventos, `market_discovery` y
+`kalshi_snapshots` (cada 60s) llegaban a "perderse" (misfire) por poco más de
+1 segundo en *todos* los ciclos observados y quedaban permanentemente
+descartados por `coalesce=True` — nunca llegaban a ejecutarse. Ver
+docs/PLAN_DE_IMPLEMENTACION.md, registro de la fase 5.
 """
 
 from __future__ import annotations
@@ -25,6 +34,9 @@ def build_scheduler(
         binance_base_url=settings.binance_base_url,
     )
 
+    def grace(interval_seconds: int) -> int:
+        return max(10, interval_seconds // 2)
+
     scheduler = AsyncIOScheduler()
     scheduler.add_job(
         jobs.run_market_discovery,
@@ -33,6 +45,7 @@ def build_scheduler(
         id="market_discovery",
         max_instances=1,
         coalesce=True,
+        misfire_grace_time=grace(settings.market_refresh_seconds),
     )
     scheduler.add_job(
         jobs.run_kalshi_snapshots,
@@ -41,6 +54,7 @@ def build_scheduler(
         id="kalshi_snapshots",
         max_instances=1,
         coalesce=True,
+        misfire_grace_time=grace(settings.market_refresh_seconds),
     )
     scheduler.add_job(
         jobs.run_binance_tick,
@@ -49,6 +63,7 @@ def build_scheduler(
         id="binance_tick",
         max_instances=1,
         coalesce=True,
+        misfire_grace_time=grace(settings.binance_tick_seconds),
     )
     scheduler.add_job(
         jobs.run_binance_orderbook_refresh,
@@ -57,5 +72,15 @@ def build_scheduler(
         id="binance_orderbook_refresh",
         max_instances=1,
         coalesce=True,
+        misfire_grace_time=grace(settings.binance_orderbook_refresh_seconds),
+    )
+    scheduler.add_job(
+        jobs.run_binance_candles,
+        "interval",
+        seconds=settings.binance_candles_refresh_seconds,
+        id="binance_candles",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=grace(settings.binance_candles_refresh_seconds),
     )
     return scheduler

@@ -55,6 +55,9 @@ class IngestionJobs:
     async def run_binance_orderbook_refresh(self) -> None:
         await self._run_job("binance_orderbook_refresh", self._binance_orderbook_body)
 
+    async def run_binance_candles(self) -> None:
+        await self._run_job("binance_candles", self._binance_candles_body)
+
     async def _run_job(self, name: str, body: JobBody) -> None:
         started = datetime.now(UTC)
         try:
@@ -82,6 +85,16 @@ class IngestionJobs:
         return {"markets_stored": len(markets)}
 
     async def _kalshi_snapshots_body(self, session: AsyncSession) -> dict[str, Any]:
+        """Confirma (`commit`) después de cada mercado, no una sola vez al final.
+
+        Se detectó en vivo contra producción que, con ~200 mercados reales,
+        mantener una única transacción de escritura abierta durante toda la
+        secuencia de llamadas de red bloqueaba a otras tareas de escritura
+        concurrentes (SQLite solo permite un escritor a la vez): `binance_tick`
+        empezaba a saltarse ejecuciones ("maximum number of running instances
+        reached") mientras este trabajo seguía en curso. Confirmar por mercado
+        libera el bloqueo de escritura entre cada llamada de red."""
+
         market_repository = MarketRepository(session)
         snapshot_repository = MarketSnapshotRepository(session)
         markets = await market_repository.list_open_compatible()
@@ -91,6 +104,7 @@ class IngestionJobs:
             for market in markets:
                 if await service.refresh_market(market) is not None:
                     stored += 1
+                await session.commit()
         return {"markets_checked": len(markets), "snapshots_stored": stored}
 
     async def _binance_tick_body(self, session: AsyncSession) -> dict[str, Any]:
@@ -104,3 +118,9 @@ class IngestionJobs:
             service = BinanceIngestionService(client, BinanceRepository(session))
             snapshot = await service.refresh_orderbook_snapshot()
         return {"symbol": snapshot.symbol, "continuity_status": snapshot.continuity_status.value}
+
+    async def _binance_candles_body(self, session: AsyncSession) -> dict[str, Any]:
+        async with BinanceClient(base_url=self._binance_base_url) as client:
+            service = BinanceIngestionService(client, BinanceRepository(session))
+            candles = await service.refresh_candles()
+        return {"candles_stored": len(candles)}

@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.binance_orderbook import LocalOrderBook
@@ -120,24 +121,75 @@ class BinanceRepository:
         symbol: str,
         interval: str,
         raw_kline: list[Any],
+        is_final: bool = True,
     ) -> Candle:
-        """`raw_kline` es la lista cruda de `GET /api/v3/klines` (sección 9.2)."""
+        """`raw_kline` es la lista cruda de `GET /api/v3/klines` (sección 9.2).
+
+        Idempotente: si ya existe una vela para (provider, symbol, interval,
+        open_time) la actualiza en vez de duplicarla — necesario porque la
+        última vela de una ventana de sondeo normalmente todavía no cerró
+        (`is_final=False`) y se irá refinando en sondeos sucesivos.
+        """
 
         open_time_ms, open_, high, low, close, volume = raw_kline[0:6]
         trade_count = raw_kline[8] if len(raw_kline) > 8 else None
-        candle = Candle(
-            provider=provider,
-            symbol=symbol,
-            interval=interval,
-            open_time=datetime.fromtimestamp(open_time_ms / 1000, tz=UTC),
-            open=Decimal(str(open_)),
-            high=Decimal(str(high)),
-            low=Decimal(str(low)),
-            close=Decimal(str(close)),
-            volume=Decimal(str(volume)),
-            trade_count=trade_count,
-            is_final=True,
+        open_time = datetime.fromtimestamp(open_time_ms / 1000, tz=UTC)
+
+        existing = await self._session.execute(
+            select(Candle).where(
+                Candle.provider == provider,
+                Candle.symbol == symbol,
+                Candle.interval == interval,
+                Candle.open_time == open_time,
+            )
         )
-        self._session.add(candle)
+        candle = existing.scalar_one_or_none()
+        if candle is None:
+            candle = Candle(
+                provider=provider, symbol=symbol, interval=interval, open_time=open_time
+            )
+            self._session.add(candle)
+
+        candle.open = Decimal(str(open_))
+        candle.high = Decimal(str(high))
+        candle.low = Decimal(str(low))
+        candle.close = Decimal(str(close))
+        candle.volume = Decimal(str(volume))
+        candle.trade_count = trade_count
+        candle.is_final = is_final
+
         await self._session.flush()
         return candle
+
+    async def list_recent_candles(
+        self, *, provider: str, symbol: str, interval: str, before: datetime, limit: int = 200
+    ) -> list[Candle]:
+        """Velas con `open_time <= before`, más recientes primero. El límite
+        superior explícito es la protección contra fuga temporal (sección 20.4):
+        el llamador nunca puede recibir una vela posterior al instante de decisión."""
+
+        result = await self._session.execute(
+            select(Candle)
+            .where(
+                Candle.provider == provider,
+                Candle.symbol == symbol,
+                Candle.interval == interval,
+                Candle.open_time <= before,
+            )
+            .order_by(Candle.open_time.desc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def list_recent_ticks(
+        self, *, symbol: str, before: datetime, limit: int = 500
+    ) -> list[BinanceTick]:
+        """Ticks con `received_timestamp <= before`, más recientes primero."""
+
+        result = await self._session.execute(
+            select(BinanceTick)
+            .where(BinanceTick.symbol == symbol, BinanceTick.received_timestamp <= before)
+            .order_by(BinanceTick.received_timestamp.desc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())

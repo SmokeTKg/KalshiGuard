@@ -6,11 +6,12 @@ from datetime import datetime
 from decimal import Decimal
 
 import sqlalchemy as sa
-from sqlalchemy import DateTime, ForeignKey, Numeric, String
+from sqlalchemy import ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.clients.binance_orderbook import OrderBookSyncState
 from app.models.base import Base
+from app.models.types import UTCDateTime
 
 
 class BinanceOrderbookSnapshot(Base):
@@ -18,7 +19,7 @@ class BinanceOrderbookSnapshot(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     symbol: Mapped[str] = mapped_column(String(20), index=True)
-    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    timestamp: Mapped[datetime] = mapped_column(UTCDateTime())
     update_id: Mapped[int] = mapped_column(sa.BigInteger)
     mid_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)
     spread: Mapped[Decimal | None] = mapped_column(Numeric(18, 8), nullable=True)

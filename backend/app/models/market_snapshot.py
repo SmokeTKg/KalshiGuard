@@ -6,10 +6,11 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Numeric, String
+from sqlalchemy import JSON, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
+from app.models.types import UTCDateTime
 
 
 class MarketSnapshot(Base):
@@ -17,8 +18,8 @@ class MarketSnapshot(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     market_id: Mapped[int] = mapped_column(ForeignKey("markets.id"), index=True)
-    provider_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    received_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    provider_timestamp: Mapped[datetime] = mapped_column(UTCDateTime())
+    received_timestamp: Mapped[datetime] = mapped_column(UTCDateTime())
 
     yes_bid: Mapped[Decimal] = mapped_column(Numeric(6, 4))
     yes_ask: Mapped[Decimal] = mapped_column(Numeric(6, 4))

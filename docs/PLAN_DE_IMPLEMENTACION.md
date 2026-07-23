@@ -36,7 +36,7 @@ Cada fase termina con: verificación ejecutable, actualización de este document
 - [x] **Fase 2** — Dominio: entidades, estados, tipos, `MarketDirectionInterpreter`, reglas direccionales, pruebas.
 - [x] **Fase 3** — Clientes de datos: Kalshi, Binance, reconexión, validación, guardas de solo-lectura, pruebas.
 - [x] **Fase 4** — Persistencia e ingesta: repositorios, servicios, tareas periódicas, calidad de datos, recuperación, índices.
-- [ ] **Fase 5** — Variables: Bitcoin, Kalshi, cruzadas, paredes, versionado, prevención de fuga.
+- [x] **Fase 5** — Variables: Bitcoin, Kalshi, cruzadas, paredes, versionado, prevención de fuga.
 - [ ] **Fase 6** — Decisión inicial segura: estado de validación, probabilidad de mercado, riesgo, presentación, registro inmutable, interfaz operativa.
 - [ ] **Fase 7** — Resultados y evaluación: resolución oficial, etiquetas, métricas, informes, historial.
 - [ ] **Fase 8** — Modelos: datasets, walk-forward, baselines, regresión logística calibrada, retadores, registro campeón/retador.
@@ -100,6 +100,15 @@ Construido y verificado, incluyendo contra producción real:
 
 No construido todavía: la orquestación en vivo de la ingesta (cuándo pedir instantáneas, reconectar, persistir observaciones) — eso es la fase 4. Los clientes y el sincronizador del libro existen y están probados de forma aislada, pero nada los ejecuta todavía de forma continua ni los persiste.
 
+### Fase 4 (nota agregada durante la fase 5)
+
+Durante la verificación en vivo de la fase 5 se encontraron y corrigieron dos problemas reales de la infraestructura de tareas periódicas construida en la fase 4:
+
+1. **`market_discovery`/`kalshi_snapshots` nunca se ejecutaban**: el valor por defecto de `misfire_grace_time` de APScheduler (1 segundo) era demasiado estricto — con varias tareas de 5-10s compitiendo por el mismo bucle de eventos, estas dos tareas de 60s se declaraban "perdidas" (misfire) en *todos* los ciclos observados y, con `coalesce=True`, se descartaban sin ejecutarse nunca. Corregido en `app/workers/scheduler.py`: `misfire_grace_time` ahora es explícito y generoso (la mitad del intervalo de cada tarea, mínimo 10s).
+2. **`kalshi_snapshots` bloqueaba a otras tareas de escritura**: al recorrer secuencialmente ~200 mercados reales dentro de una única transacción, mantenía el bloqueo de escritura de SQLite abierto durante toda la secuencia de llamadas de red, y `binance_tick` empezaba a saltarse ejecuciones ("maximum number of running instances reached"). Corregido en `app/workers/ingestion_jobs.py`: `_kalshi_snapshots_body` ahora confirma (`commit`) después de cada mercado, no una sola vez al final — lo que además mejora la resiliencia ante fallos parciales (sección 43).
+
+Ambos se encontraron ejecutando el backend real contra producción durante varios minutos, no en la suite de pruebas unitarias (que usan mocks y no habrían revelado un problema de concurrencia real). Pruebas de regresión agregadas en `test_scheduler.py` y `test_ingestion_jobs.py`.
+
 ### Fase 4 — completada
 
 Construido y verificado, incluyendo con el proceso real corriendo en vivo contra producción:
@@ -114,3 +123,19 @@ Construido y verificado, incluyendo con el proceso real corriendo en vivo contra
 - Nuevo documento: `docs/RECUPERACION.md`.
 
 No construido todavía: variables, modelos, calibración, motor de decisión (fases 5-9). El stream de WebSocket de Binance (`subscribe_diff_depth`, fase 3) está probado pero no conectado de forma continua dentro del proceso — el ciclo actual resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS`, una simplificación deliberada documentada en `docs/ARQUITECTURA.md`.
+
+### Fase 5 — completada
+
+Construido y verificado, incluyendo contra datos reales ingeridos en vivo:
+
+- Siete módulos de variables (`app/features/`): `bitcoin_price_features.py` (retornos, volatilidad realizada, medias móviles, posición en rango, pendiente, rango verdadero, régimen de volatilidad — secciones 16.1-16.2), `orderbook_features.py` (diferencial, profundidad, desequilibrio, microprecio, concentración, liquidez cercana/lejana — sección 16.3), `wall_pressure_baseline.py` (baseline conceptual de paredes basado en z-score y persistencia — sección 17), `kalshi_features.py` (punto medio, diferencial, profundidad de un nivel, brecha de consistencia SÍ/NO, distancia a extremos, tiempo restante — sección 18, reutilizando las funciones genéricas de retorno/volatilidad de Bitcoin), `cross_features.py` (distancia al umbral normalizada, probabilidad estadística base de superar el umbral vía CDF normal sin deriva, desacuerdo modelo-mercado, velocidad de convergencia, liquidez relativa, cercanía al cierre — sección 19).
+- `feature_vector_builder.py`: orquesta los siete módulos en un único `FeatureVector` versionado (`FEATURE_VECTOR_VERSION = "v1"`), serializado a JSON con hash de contenido; nunca deben llamarse los módulos por separado desde fuera de esta fase.
+- Tabla `feature_vectors` (sección 14.8) y `FeatureVectorRepository`, con migración `8a64c0be0556`.
+- Cierre de un vacío real detectado de la fase 4: las velas de Binance nunca se ingerían (existía el modelo y el cliente, pero ningún trabajo programado las pedía). Se agregó `BinanceIngestionService.refresh_candles`, la tarea `binance_candles`, y se hizo idempotente `BinanceRepository.record_candle` (antes creaba una fila nueva en cada sondeo en vez de actualizar la vela todavía abierta).
+- **Dos bugs reales de concurrencia encontrados y corregidos ejecutando el proceso completo en vivo contra producción** (no en la suite de pruebas): el `misfire_grace_time` por defecto de APScheduler hacía que `market_discovery`/`kalshi_snapshots` nunca llegaran a ejecutarse, y `kalshi_snapshots` mantenía una única transacción de escritura abierta durante ~200 llamadas de red secuenciales, bloqueando a `binance_tick`. Ver la nota agregada arriba en el registro de la fase 4. Verificado tras la corrección: ambas tareas se ejecutan en cada ciclo sin bloquear a las demás, y `market_snapshots` se pobló para los 200 mercados reales en el ciclo siguiente al descubrimiento, como se esperaba.
+- **Tercer bug real encontrado por la misma verificación en vivo**: al construir un `FeatureVector` con datos reales leídos de la base de datos (no sintéticos), Python lanzó `TypeError: can't compare offset-naive and offset-aware datetimes`. Causa raíz: SQLite no conserva el desplazamiento de zona horaria de un `datetime` al leerlo de vuelta (lo devuelve "naive"), a diferencia de PostgreSQL; `ensure_no_future_data` comparaba esos datetimes naive contra un `as_of` "aware" (`datetime.now(UTC)`). Esto habría afectado a **toda** fase futura que leyera un timestamp persistido (motor de decisión, resolución, evaluación). Corregido de raíz, no con un parche puntual: se creó `app/models/types.py::UTCDateTime`, un `TypeDecorator` que normaliza a UTC tanto al escribir como al leer, y se reemplazó `DateTime(timezone=True)` por `UTCDateTime()` en los ocho modelos existentes. No requirió una migración (el tipo físico de columna no cambia). Verificado: no hay diferencia de esquema (`alembic check`), la suite completa sigue en verde, y el mismo script de verificación con datos reales que antes fallaba ahora produce un `FeatureVector` completo y coherente (probabilidad base ≈1.7%, cotización real de Kalshi ≈0.5%, desacuerdo ≈1.2%, todos los valores dentro de rangos sensatos).
+- Se ejecutó `build_feature_vector` con datos reales (no solo sintéticos) leídos de la base de datos poblada por la ingesta en vivo: mercado real de `KXBTC`, ticks y libro de órdenes reales de BTCUSDT.
+- 93 pruebas nuevas (196 en total) — matemática de cada función verificada con valores calculados a mano, no solo "no lanza excepción". ruff, mypy y pytest en verde.
+- Nuevo documento: `docs/VARIABLES.md`.
+
+No construido todavía: modelos entrenados, calibración, motor de decisión, presentación (fases 6-9). Las variables de flujo (sección 16.4, requieren el stream de operaciones agregadas de Binance) y la profundidad multinivel de Kalshi siguen sin implementarse por las limitaciones ya documentadas (`docs/LIMITACIONES.md`); tampoco se implementó el retraso aparente entre proveedores ni la sensibilidad de Kalshi al subyacente (sección 19), que requerirían una regresión de correlación cruzada no trivial.

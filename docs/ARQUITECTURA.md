@@ -59,9 +59,21 @@ frontend (React + TS + Vite)  --GET-->  backend (FastAPI)  --GET-->  [Kalshi, Bi
 - **Verificado en vivo contra producción real**: se ejecutó el backend completo (`uvicorn`) con el planificador activo durante varios minutos; se confirmó en la base de datos SQLite que se persistieron ticks reales de Binance, instantáneas reales del libro de órdenes (estado `SYNCHRONIZED`) y eventos de auditoría reales — no simulados. Ver `docs/PLAN_DE_IMPLEMENTACION.md`, registro de la fase 4.
 - 34 pruebas nuevas (103 en total): repositorios contra SQLite en memoria, `DataQualityService` con las reglas de la sección 15, servicios de ingesta contra `httpx.MockTransport` con la captura real de Kalshi, y el registro de auditoría de `IngestionJobs`.
 
+## Variables (`backend/app/features/`, fase 5)
+
+- Siete módulos puros (sin acceso a base de datos): `price_series.py` (serie de precios común + `ensure_no_future_data`, la segunda barrera contra fuga temporal), `bitcoin_price_features.py`, `orderbook_features.py`, `wall_pressure_baseline.py`, `kalshi_features.py`, `cross_features.py`, y `feature_vector_builder.py` como único punto de orquestación.
+- `cross_features.compute_base_exceedance_probability` calcula una probabilidad de referencia (paseo aleatorio log-normal sin deriva, calibrado con la volatilidad observada) usando `statistics.NormalDist` de la librería estándar — no se agregó ninguna dependencia nueva para esto.
+- Tabla `feature_vectors` (sección 14.8) y `FeatureVectorRepository`, migración `8a64c0be0556`.
+- Se cerró un vacío real detectado de la fase 4: no existía ninguna tarea que pidiera velas de Binance (el modelo y el cliente ya existían, pero nada los conectaba). Se agregó `BinanceIngestionService.refresh_candles`, la tarea periódica `binance_candles`, y `BinanceRepository.record_candle` se volvió idempotente (antes creaba una fila nueva en cada sondeo).
+- **Dos bugs reales de concurrencia** encontrados ejecutando el proceso completo en vivo contra producción (no en pruebas unitarias, que usan mocks): (1) el `misfire_grace_time` por defecto de APScheduler (1s) hacía que `market_discovery`/`kalshi_snapshots` (cada 60s) nunca llegaran a ejecutarse en ningún ciclo observado; (2) `kalshi_snapshots` mantenía una única transacción de escritura de SQLite abierta durante ~200 llamadas de red secuenciales, bloqueando a `binance_tick`. Ambos corregidos en `app/workers/scheduler.py` e `ingestion_jobs.py` respectivamente, con pruebas de regresión. Ver `docs/PLAN_DE_IMPLEMENTACION.md`, registro de la fase 5, para el detalle completo.
+- 93 pruebas nuevas (196 en total): cada función matemática verificada con valores calculados a mano, más una prueba de integración de `build_feature_vector` con datos realistas, y una verificación manual adicional con datos reales leídos de la base de datos poblada por la ingesta en vivo.
+- **Tercer bug real de concurrencia/persistencia** encontrado por esa misma verificación: SQLite no conserva `tzinfo` en columnas `DateTime(timezone=True)`, lo que rompía cualquier comparación entre un timestamp leído de la base de datos y uno "aware" recién creado. Corregido de raíz con `app/models/types.py::UTCDateTime` (un `TypeDecorator` que normaliza a UTC en ambos sentidos), aplicado a los ocho modelos existentes, sin requerir migración.
+
 ## Lo que deliberadamente no existe todavía
 
-- Cualquier variable, modelo, calibración o motor de decisión (fases 5 a 9).
+- Cualquier modelo, calibración o motor de decisión (fases 6 a 9).
+- Variables de flujo de Binance (sección 16.4: requieren el stream de operaciones agregadas, no implementado) y profundidad multinivel de Kalshi (limitación de autenticación, ver `docs/LIMITACIONES.md`).
+- Retraso aparente entre proveedores y sensibilidad de Kalshi al subyacente (sección 19): requerirían una regresión de correlación cruzada entre series independientes; no se aproximaron de forma poco confiable.
 - Un cliente WebSocket de Binance conectado de forma continua dentro del proceso de ingesta: `subscribe_diff_depth` (fase 3) existe y está probado, pero el ciclo periódico actual resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS` en vez de mantener una conexión persistente. Es una simplificación deliberada — ver `docs/RECUPERACION.md` — que podría mejorarse en una fase posterior si la latencia de segundos resulta insuficiente para las variables de la fase 5.
 
 ## Verificado vs. no verificado

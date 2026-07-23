@@ -17,7 +17,10 @@ from app.clients.binance_client import DEFAULT_SYMBOL, BinanceClient
 from app.clients.binance_orderbook import DepthUpdateEvent, LocalOrderBook, OrderBookSyncState
 from app.models.binance_orderbook import BinanceOrderbookSnapshot
 from app.models.binance_tick import BinanceTick
+from app.models.candle import Candle
 from app.repositories.binance_repository import BinanceRepository
+
+DEFAULT_CANDLE_INTERVAL = "1m"
 
 
 class BinanceIngestionService:
@@ -59,3 +62,25 @@ class BinanceIngestionService:
 
     def apply_diff_event(self, event: DepthUpdateEvent) -> OrderBookSyncState:
         return self._book.apply_event(event)
+
+    async def refresh_candles(
+        self, interval: str = DEFAULT_CANDLE_INTERVAL, limit: int = 5
+    ) -> list[Candle]:
+        """Persiste las últimas `limit` velas. Pide más de una para que la última
+        vela aún abierta (`is_final=False`) se vaya refinando en sondeos
+        sucesivos y la penúltima, ya cerrada, quede confirmada como final."""
+
+        raw_klines = await self._client.get_klines(self._symbol, interval=interval, limit=limit)
+        stored: list[Candle] = []
+        for index, raw_kline in enumerate(raw_klines):
+            is_final = index < len(raw_klines) - 1
+            stored.append(
+                await self._repository.record_candle(
+                    provider="binance",
+                    symbol=self._symbol,
+                    interval=interval,
+                    raw_kline=raw_kline,
+                    is_final=is_final,
+                )
+            )
+        return stored

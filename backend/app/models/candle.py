@@ -5,10 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, Numeric, String
+from sqlalchemy import Boolean, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
+from app.models.types import UTCDateTime
 
 
 class Candle(Base):
@@ -18,7 +19,7 @@ class Candle(Base):
     provider: Mapped[str] = mapped_column(String(32))
     symbol: Mapped[str] = mapped_column(String(64), index=True)
     interval: Mapped[str] = mapped_column(String(16))
-    open_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    open_time: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     open: Mapped[Decimal] = mapped_column(Numeric(18, 8))
     high: Mapped[Decimal] = mapped_column(Numeric(18, 8))
     low: Mapped[Decimal] = mapped_column(Numeric(18, 8))

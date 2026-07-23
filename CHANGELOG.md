@@ -1,5 +1,14 @@
 # Changelog
 
+## Fase 5 — Variables
+
+- Siete módulos de variables (Bitcoin: precio/retorno/volatilidad; libro de órdenes de Binance; baseline conceptual de paredes; Kalshi; cruzadas), orquestados en `feature_vector_builder.build_feature_vector` con versionado y hash de contenido.
+- Probabilidad estadística base de superar el umbral vía distribución normal estándar sin deriva (`statistics.NormalDist`, librería estándar — sin dependencias nuevas).
+- Tabla `feature_vectors` y su repositorio.
+- Cerrado un vacío de la fase 4: las velas de Binance nunca se ingerían; se agregó la tarea periódica correspondiente y se hizo idempotente `record_candle`.
+- Tres bugs reales encontrados y corregidos ejecutando el backend completo en vivo contra producción (ninguno lo habría detectado la suite de pruebas con mocks): `misfire_grace_time` de APScheduler demasiado estricto (las tareas de 60s nunca se ejecutaban); una transacción SQLite de larga duración en `kalshi_snapshots` que bloqueaba a otras tareas de escritura; y SQLite no conservando `tzinfo` en columnas de fecha/hora, que rompía la comparación de timestamps (corregido de raíz con `app/models/types.py::UTCDateTime`).
+- 93 pruebas nuevas; nuevo documento `docs/VARIABLES.md`.
+
 ## Fase 4 — Persistencia e ingesta
 
 - Modelos SQLAlchemy 2 para `markets`, `market_snapshots`, `binance_ticks`, `binance_orderbook_snapshots`/`levels`, `candles`, `data_quality_events`, `audit_events`; migración generada y aplicada.

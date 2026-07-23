@@ -16,6 +16,7 @@ from app.models import (  # noqa: F401  (necesarios para el registro de metadata
     binance_tick,
     candle,
     data_quality_event,
+    feature_vector,
     market,
     market_snapshot,
 )
