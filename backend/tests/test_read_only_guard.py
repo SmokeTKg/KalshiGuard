@@ -21,10 +21,19 @@ from app.clients.kalshi_client import KalshiClient
 from app.security.readonly_http_client import ReadOnlyHttpClient, ReadOnlyViolationError
 from app.security.readonly_websocket_client import ReadOnlyWebSocketClient
 
-BACKEND_APP_DIR = Path(__file__).resolve().parent.parent / "app"
+_BACKEND_ROOT = Path(__file__).resolve().parent.parent
+# Fase 10: se amplió de `app/` a también `scripts/` — desde la fase 8,
+# `scripts/train_model.py` llama de verdad a Kalshi/Binance (vía
+# `DatasetBuilder`) para reconstruir ejemplos históricos, y la auditoría
+# original no lo cubría.
+BACKEND_SCAN_DIRS = (_BACKEND_ROOT / "app", _BACKEND_ROOT / "scripts")
 
 FORBIDDEN_METHODS = ("post", "put", "patch", "delete")
 EXTERNAL_DOMAINS = ("kalshi", "binance")
+
+
+def _iter_python_files() -> list[Path]:
+    return [path for directory in BACKEND_SCAN_DIRS for path in directory.rglob("*.py")]
 
 
 @pytest.mark.parametrize("method", FORBIDDEN_METHODS)
@@ -58,7 +67,7 @@ def test_no_write_http_verbs_target_external_domains() -> None:
     offenders: list[str] = []
     pattern = re.compile(r"\.(post|put|patch|delete)\s*\(", re.IGNORECASE)
 
-    for path in BACKEND_APP_DIR.rglob("*.py"):
+    for path in _iter_python_files():
         text = path.read_text(encoding="utf-8")
         if any(domain in text.lower() for domain in EXTERNAL_DOMAINS):
             for match in pattern.finditer(text):
@@ -73,7 +82,7 @@ def test_no_websocket_send_calls_anywhere_in_backend() -> None:
     offenders: list[str] = []
     pattern = re.compile(r"\bws\w*\.send\w*\s*\(", re.IGNORECASE)
 
-    for path in BACKEND_APP_DIR.rglob("*.py"):
+    for path in _iter_python_files():
         text = path.read_text(encoding="utf-8")
         for match in pattern.finditer(text):
             offenders.append(f"{path}:{match.start()}")

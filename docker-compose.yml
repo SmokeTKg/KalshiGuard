@@ -13,8 +13,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    ports:
-      - "5432:5432"
+    # Sin `ports:` a propósito (sección 41, fase 10): `backend` ya la alcanza
+    # por la red interna de Compose (`db:5432`); exponerla también en el host
+    # solo añadiría una superficie de ataque real (credenciales de ejemplo)
+    # sin ningún beneficio para el uso previsto de un solo usuario.
 
   backend:
     build:

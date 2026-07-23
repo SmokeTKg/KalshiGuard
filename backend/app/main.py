@@ -16,6 +16,7 @@ from app.api.markets import router as markets_router
 from app.config import get_settings
 from app.logging_config import configure_logging, get_logger
 from app.models.base import get_session_factory
+from app.security.http_middleware import RequestSizeLimitMiddleware, SecurityHeadersMiddleware
 from app.workers.scheduler import build_scheduler
 
 settings = get_settings()
@@ -54,6 +55,8 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["*"],
 )
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestSizeLimitMiddleware)
 
 
 @app.middleware("http")

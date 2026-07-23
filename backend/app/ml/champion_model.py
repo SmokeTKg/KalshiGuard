@@ -16,16 +16,20 @@ ningún caso especial adicional que el resto del sistema deba conocer.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import joblib
+import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.model_registry_repository import ModelRegistryRepository
 from app.services.probability_service import ChampionModelPort, ModelPrediction, NoChampionModel
+
+logger = structlog.get_logger(__name__)
 
 _MIN_UNCERTAINTY = Decimal("0.05")
 _MAX_UNCERTAINTY = Decimal("0.5")
@@ -83,6 +87,23 @@ async def load_champion_model(session: AsyncSession, *, model_directory: str) ->
     if not artifact_path.is_absolute():
         artifact_path = Path(model_directory) / artifact_path.name
     if not artifact_path.exists():
+        logger.error(
+            "artefacto_de_modelo_no_encontrado", version=champion.version, path=str(artifact_path)
+        )
+        return NoChampionModel()
+
+    # Sección 41: "Verificación de hash antes de cargar un modelo" — nunca se
+    # deserializa un artefacto (joblib usa pickle internamente, que puede
+    # ejecutar código arbitrario) sin antes confirmar que su contenido sigue
+    # siendo exactamente el que se registró al entrenar. Un archivo corrupto o
+    # modificado se rechaza, nunca se carga "por si acaso".
+    actual_hash = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
+    if actual_hash != champion.artifact_hash:
+        logger.error(
+            "hash_de_artefacto_no_coincide",
+            version=champion.version,
+            path=str(artifact_path),
+        )
         return NoChampionModel()
 
     estimator = joblib.load(artifact_path)

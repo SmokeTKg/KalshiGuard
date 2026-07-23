@@ -1,5 +1,17 @@
 # Changelog
 
+## Fase 10 — Auditoría final
+
+- **Brecha de seguridad real encontrada y corregida**: `load_champion_model` (fase 8) nunca verificaba el hash SHA-256 del artefacto de modelo antes de deserializarlo con `joblib.load` (basado en `pickle`, capaz de ejecutar código arbitrario si el archivo fue modificado) — violación directa de la sección 41 ("Verificación de hash antes de cargar un modelo"). Corregido; nuevo `tests/test_champion_model.py` (7 pruebas) cubre carga sin campeón, artefacto ausente, hash no coincidente y manipulación posterior al registro.
+- Nuevo middleware de seguridad (`app/security/http_middleware.py`): encabezados de seguridad (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Content-Security-Policy`) y límite de tamaño de solicitud (16 KiB) en toda respuesta de la API — sección 41.
+- Dependencias fijadas: `backend/requirements-lock.txt` (nuevo) usado como restricción (`-c`) en CI y en `backend/Dockerfile`; frontend cambia `npm install` por `npm ci` en CI y en `frontend/Dockerfile`, que ahora sí copia `package-lock.json`. Escaneo de dependencias añadido a CI (`pip-audit`, `npm audit --omit=dev`) — sin vulnerabilidades en lo que se envía a producción; una cadena de advisories conocida en herramientas de compilación (`esbuild`/`vite`/`vitest`, nunca en el paquete servido) queda documentada como pendiente de mantenimiento futuro en `docs/SEGURIDAD.md`.
+- `docker-compose.yml`: se quitó la exposición del puerto de PostgreSQL al host (solo necesario dentro de la red interna de Compose); nuevos `.dockerignore` en `backend/` y `frontend/`.
+- Nuevo `scripts/verificar_interfaz_espanol.py` (sección 47): escanea literales de cadena y texto JSX (nunca identificadores de código) en busca de términos en inglés, con excepciones documentadas; incluido en CI.
+- Auditoría de solo lectura (`READ_ONLY_AUDIT.md`/`docs/AUDITORIA_SOLO_LECTURA.md`) regenerada para cubrir las fases 5-10: se encontró y corrigió que el escaneo automático (`test_read_only_guard.py`) nunca cubrió `backend/scripts/`, que desde la fase 8 sí hace llamadas reales a Kalshi/Binance (`DatasetBuilder`).
+- Ocho documentos requeridos por la sección 48 que faltaban: `FLUJO_DE_DATOS.md`, `ENTRENAMIENTO.md`, `CALIBRACION.md`, `DERIVA.md`, `SEGURIDAD.md`, `INTERFAZ_EN_ESPAÑOL.md`, `OPERACION.md`, `DESPLIEGUE.md`. `DERIVA_Y_OPERACION.md` (fase 9) se dividió en `DERIVA.md`/`OPERACION.md`, sus nombres canónicos.
+- Gap documentado honestamente, no conectado de forma apresurada: `data_quality_events` (sección 14.14, tabla y repositorio desde la fase 4) sigue sin usarse — `DataQualityService.assess()` es deliberadamente sin estado y persiste su resultado como parte de cada `DecisionRecord`, no como incidentes abiertos/cerrados independientes; conectarlo exigiría un diseño (por mercado vs. global, costo en consultas por ciclo) que ninguna fase anterior especificó. Ver `docs/LIMITACIONES.md`.
+- 10 pruebas nuevas de backend (355 en total: 7 de verificación de hash + 3 de middleware de seguridad), cobertura 93 % sobre `app/`. Sin cambios en frontend (12 pruebas siguen en verde). ruff, mypy, pytest, tsc, eslint, vitest y vite build en verde.
+
 ## Fase 9 — Deriva y operación
 
 - `DriftDetectionService`: observa calibración reciente frente al Brier de entrenamiento del campeón, tasa de abstención reciente vs. base, calidad de datos insuficiente reciente vs. base, y frecuencia de mercados abiertos vs. un mínimo esperado — con muestra mínima exigida en cada comparación antes de arriesgar una severidad.

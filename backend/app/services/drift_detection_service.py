@@ -24,7 +24,7 @@ sobre un puñado de observaciones (mismo principio que
 liquidez, diferenciales, dispersión entre modelos y latencia (también
 listadas en la sección 25) no se implementan todavía como señales de deriva
 formales — requerirían mantener una serie histórica propia de esas métricas
-que hoy no se persiste. Ver `docs/DERIVA_Y_OPERACION.md`.
+que hoy no se persiste. Ver `docs/DERIVA.md`.
 """
 
 from __future__ import annotations

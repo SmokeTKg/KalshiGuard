@@ -30,4 +30,10 @@ Ver `docs/ARQUITECTURA.md` — Docker no está disponible en este entorno de des
 
 ## Sin modelo entrenado todavía
 
-No aplica hasta la fase 8; se documentará ahí en detalle. Mientras tanto, cualquier futura pantalla de decisión mostrará `VALIDACIÓN EN CURSO` de forma legítima.
+Actualizado en la fase 10: el pipeline de entrenamiento existe desde la fase 8 (ver `docs/ENTRENAMIENTO.md` y `docs/VALIDACION_MODELOS.md`), pero la única ejecución real hasta ahora (`scripts/train_model.py` contra producción real) no acumuló suficiente historial de resultados como para promover un candidato — ver el detalle en `docs/VALIDACION_MODELOS.md`. Mientras no haya un campeón promovido, la pantalla de decisión muestra `VALIDACIÓN EN CURSO` de forma legítima (sección 51), nunca una probabilidad sin validar.
+
+## `data_quality_events` (sección 14.14): tabla y repositorio sin conectar (fase 10)
+
+`app/models/data_quality_event.py` y `app/repositories/data_quality_repository.py` implementan exactamente el esquema que exige la sección 14.14 (fuente, tipo, severidad, inicio, fin, mensaje, contexto, resuelto), construidos en la fase 4 — pero ningún código los usa: `DataQualityService.assess()` (sección 15, fase 4) es deliberadamente una función pura y sin estado que diagnostica la calidad de un ciclo de decisión concreto y devuelve el resultado directamente a `DecisionOrchestrator`, que lo persiste como parte de `DecisionRecord.data_quality` (un valor por decisión, no un incidente abierto/cerrado independiente).
+
+Conectar de verdad `DataQualityRepository` exigiría decidir un diseño no trivial que ninguna fase anterior especificó: si un incidente de "Kalshi con retraso" debe abrirse por mercado o de forma global (los datos de Binance son únicos por símbolo, pero el diagnóstico se calcula una vez por mercado dentro de `decision_cycle`, con hasta cientos de mercados por ciclo), y cómo evitar una consulta adicional a la base de datos por mercado y por ciclo solo para comprobar `has_open_event` (sección 44: rendimiento). Añadir esa lógica sin ese diseño resuelto habría sido una funcionalidad nueva no solicitada, no una corrección de auditoría — se documenta aquí honestamente en vez de conectarlo de forma apresurada.

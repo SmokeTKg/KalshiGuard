@@ -4,12 +4,14 @@ WORKDIR /app
 
 RUN adduser --disabled-password --gecos "" kalshiguard
 
-COPY pyproject.toml ./
+COPY pyproject.toml requirements-lock.txt ./
 COPY app ./app
 COPY alembic.ini ./
 COPY migrations ./migrations
 
-RUN pip install --no-cache-dir .
+# `-c requirements-lock.txt` fija cada versión exacta ya verificada
+# (sección 41: "Dependencias fijadas").
+RUN pip install --no-cache-dir . -c requirements-lock.txt
 
 USER kalshiguard
 

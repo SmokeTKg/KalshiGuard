@@ -15,9 +15,12 @@ jobs:
           python-version: "3.12"
       - name: Instalar dependencias
         working-directory: backend
+        # `-c requirements-lock.txt` fija cada versión exacta ya verificada
+        # (sección 41: "Dependencias fijadas"), sin duplicar los rangos de
+        # `pyproject.toml` que sí necesitan las instalaciones como librería.
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev]" -c requirements-lock.txt
       - name: Ruff
         working-directory: backend
         run: ruff check .
@@ -35,6 +38,12 @@ jobs:
         env:
           DATABASE_URL: "sqlite+aiosqlite:///./ci_test.db"
         run: alembic upgrade head
+      - name: Escaneo de dependencias (sección 41)
+        working-directory: backend
+        run: pip-audit -r requirements-lock.txt
+      - name: Interfaz en español (sección 47)
+        working-directory: backend
+        run: python -m scripts.verificar_interfaz_espanol
 
   frontend:
     runs-on: ubuntu-latest
@@ -47,7 +56,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Instalar dependencias
         working-directory: frontend
-        run: npm install
+        # `npm ci` instala exactamente lo fijado en package-lock.json
+        # (sección 41: "Dependencias fijadas"), a diferencia de `npm install`,
+        # que puede reinstalar versiones más nuevas dentro de los rangos `^`.
+        run: npm ci
       - name: Tipado
         working-directory: frontend
         run: npm run typecheck
@@ -57,3 +69,10 @@ jobs:
       - name: Construcción
         working-directory: frontend
         run: npm run build
+      - name: Escaneo de dependencias (sección 41)
+        working-directory: frontend
+        # `--omit=dev`: las vulnerabilidades conocidas hoy (esbuild/vite/vitest,
+        # ver docs/SEGURIDAD.md) viven solo en herramientas de compilación y
+        # pruebas, nunca en el paquete que se sirve a producción. Se escanean
+        # las dependencias que sí se envían (react, react-dom, tanstack-query).
+        run: npm audit --omit=dev --audit-level=high
