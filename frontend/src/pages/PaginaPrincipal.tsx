@@ -1,151 +1,284 @@
+import type { CSSProperties } from "react";
 import { useState } from "react";
 
+import { Card } from "../components/Card";
+import { EstadoBadge, estadoVisual } from "../components/EstadoBadge";
+import { nivelTono } from "../components/NivelBadge";
+import { ProbabilityBar } from "../components/ProbabilityBar";
+import {
+  IconAlertOctagon,
+  IconChevronDown,
+  IconClock,
+  IconDatabase,
+  IconGauge,
+  IconLayers,
+  IconSlashCircle,
+  IconWifi,
+  IconWifiOff,
+} from "../components/icons";
 import { TEXTOS } from "../content/textos";
 import { useDecisionPresentation } from "../hooks/useDecisionPresentation";
 import { useEstadoSistema } from "../hooks/useEstadoSistema";
+
+const TONO_A_ICONO_ESTADO = {
+  success: "status-item__icon--ok",
+  danger: "status-item__icon--off",
+  warning: "status-item__icon--off",
+  info: "status-item__icon--off",
+  neutral: "status-item__icon--off",
+} as const;
 
 export function PaginaPrincipal() {
   const { data: estado } = useEstadoSistema();
   const { data: decision, isLoading, isError } = useDecisionPresentation();
   const [mostrarRazones, setMostrarRazones] = useState(false);
 
+  const visualResultado = decision?.mercado ? estadoVisual(decision.resultado.codigo) : null;
+
   return (
-    <main>
-      <header>
-        <h1>{TEXTOS.nombreApp}</h1>
-        <p>{TEXTOS.subtitulo}</p>
-      </header>
+    <main className="page">
+      <h1 className="sr-only">{TEXTOS.nombreApp}</h1>
+      <p className="page-eyebrow sr-only">{TEXTOS.subtitulo}</p>
 
-      <section aria-live="polite">
-        {isLoading && <p>{TEXTOS.cargandoMercado}</p>}
-        {isError && <p role="alert">{TEXTOS.sinConexionBackend}</p>}
-
-        {!isLoading && !isError && !decision?.mercado && (
-          <>
-            <p>{TEXTOS.sinMercadosCompatibles}</p>
-            <p>{TEXTOS.explicacionSinMercados}</p>
-          </>
+      <section aria-live="polite" className="page-section">
+        {isLoading && (
+          <Card>
+            <div className="loading-row">
+              <span className="spinner" aria-hidden="true" />
+              <p>{TEXTOS.cargandoMercado}</p>
+            </div>
+          </Card>
         )}
 
-        {decision?.mercado && (
-          <>
-            <article aria-labelledby="pregunta-mercado">
-              <h2 id="pregunta-mercado">{decision.mercado.pregunta}</h2>
-              <p>
-                {TEXTOS.estadoMercadoEtiqueta}: {decision.mercado.estado}
-                {decision.mercado.cierre && (
-                  <>
-                    {" "}
-                    — {TEXTOS.cierreMercadoEtiqueta}:{" "}
-                    {new Date(decision.mercado.cierre).toLocaleString("es")}
-                  </>
-                )}
-              </p>
-            </article>
+        {isError && (
+          <div className="state-banner state-banner--danger" role="alert">
+            <IconAlertOctagon />
+            <p>{TEXTOS.sinConexionBackend}</p>
+          </div>
+        )}
 
-            <article aria-labelledby="decision-principal">
-              <h2 id="decision-principal">{decision.resultado.codigo}</h2>
-              <p>{decision.resultado.resumen}</p>
+        {!isLoading && !isError && !decision?.mercado && (
+          <Card>
+            <div className="empty-state">
+              <IconSlashCircle />
+              <p className="empty-state__title">{TEXTOS.sinMercadosCompatibles}</p>
+              <p className="empty-state__body">{TEXTOS.explicacionSinMercados}</p>
+            </div>
+          </Card>
+        )}
+
+        {decision?.mercado && visualResultado && (
+          <>
+            <article
+              className="decision-card"
+              style={{ "--accent": `var(--color-${visualResultado.tono})` } as CSSProperties}
+              aria-labelledby="pregunta-mercado"
+            >
+              <p className="decision-card__market">
+                <span className="pill-outline">
+                  <IconClock />
+                  {TEXTOS.estadoMercadoEtiqueta}: {decision.mercado.estado}
+                  {decision.mercado.cierre && (
+                    <>
+                      {" "}
+                      — {TEXTOS.cierreMercadoEtiqueta}:{" "}
+                      {new Date(decision.mercado.cierre).toLocaleString("es")}
+                    </>
+                  )}
+                </span>
+              </p>
+
+              <h2 id="pregunta-mercado" className="decision-card__question">
+                {decision.mercado.pregunta}
+              </h2>
+
+              <div className="decision-card__badge-row">
+                <EstadoBadge codigo={decision.resultado.codigo} tamano="lg" />
+              </div>
+
+              <p className="decision-card__summary">{decision.resultado.resumen}</p>
+
               {decision.resultado.lado_favorecido && (
-                <p>
+                <p className="decision-card__favored">
                   <strong>
                     {TEXTOS.favoreceEnEsteMercado}: {decision.resultado.lado_favorecido}
                   </strong>
                 </p>
               )}
+
+              {decision.razones.length > 0 && (
+                <div className="decision-card__reasons">
+                  <button
+                    type="button"
+                    className="reasons-toggle"
+                    aria-expanded={mostrarRazones}
+                    onClick={() => setMostrarRazones((valor) => !valor)}
+                  >
+                    {TEXTOS.verPorQue}
+                    <IconChevronDown />
+                  </button>
+                  {mostrarRazones && (
+                    <ul className="reasons-list">
+                      {decision.razones.map((razon) => (
+                        <li key={razon}>{razon}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              <p className="risk-notice">{decision.aviso}</p>
             </article>
 
-            {decision.probabilidad && (
-              <section aria-labelledby="probabilidad-titulo">
-                <h3 id="probabilidad-titulo">{TEXTOS.tituloProbabilidad}</h3>
-                {decision.probabilidad.estimada_porcentaje !== null && (
-                  <p>
-                    {TEXTOS.probabilidadEstimadaEtiqueta}: {decision.probabilidad.estimada_porcentaje} %
-                  </p>
-                )}
-                {decision.probabilidad.mercado_porcentaje !== null && (
-                  <p>
-                    {TEXTOS.probabilidadMercadoEtiqueta}: {decision.probabilidad.mercado_porcentaje} %
-                  </p>
-                )}
-                {decision.probabilidad.intervalo_texto && (
-                  <p>
-                    {TEXTOS.intervaloEstimadoEtiqueta}: {decision.probabilidad.intervalo_texto}
-                  </p>
-                )}
-              </section>
-            )}
+            <div className="card-grid card-grid--3">
+              {decision.probabilidad && (
+                <Card
+                  eyebrow={TEXTOS.tituloProbabilidad}
+                  icon={<IconGauge />}
+                  ariaLabelledBy="probabilidad-titulo"
+                >
+                  {decision.probabilidad.estimada_porcentaje !== null && (
+                    <div className="metric-block">
+                      <p className="metric-label">
+                        {TEXTOS.probabilidadEstimadaEtiqueta}: {decision.probabilidad.estimada_porcentaje} %
+                      </p>
+                      <ProbabilityBar porcentaje={decision.probabilidad.estimada_porcentaje} />
+                    </div>
+                  )}
+                  {decision.probabilidad.mercado_porcentaje !== null && (
+                    <div className="metric-block">
+                      <p className="metric-label">
+                        {TEXTOS.probabilidadMercadoEtiqueta}: {decision.probabilidad.mercado_porcentaje} %
+                      </p>
+                      <ProbabilityBar
+                        porcentaje={decision.probabilidad.mercado_porcentaje}
+                        color="neutral"
+                      />
+                    </div>
+                  )}
+                  {decision.probabilidad.estimada_porcentaje !== null &&
+                    decision.probabilidad.mercado_porcentaje !== null && (
+                      <div className="prob-legend">
+                        <span className="prob-legend__item">
+                          <span
+                            className="prob-legend__dot"
+                            style={{ "--dot": "var(--color-primary)" } as CSSProperties}
+                          />
+                          {TEXTOS.probabilidadEstimadaEtiqueta}
+                        </span>
+                        <span className="prob-legend__item">
+                          <span
+                            className="prob-legend__dot"
+                            style={{ "--dot": "var(--color-text-faint)" } as CSSProperties}
+                          />
+                          {TEXTOS.probabilidadMercadoEtiqueta}
+                        </span>
+                      </div>
+                    )}
+                  {decision.probabilidad.intervalo_texto && (
+                    <p className="metric-label" style={{ marginTop: 10 }}>
+                      {TEXTOS.intervaloEstimadoEtiqueta}: {decision.probabilidad.intervalo_texto}
+                    </p>
+                  )}
+                </Card>
+              )}
 
-            {decision.ventaja && (
-              <section aria-labelledby="ventaja-titulo">
-                <h3 id="ventaja-titulo">{TEXTOS.tituloVentaja}</h3>
-                <p>
-                  <strong>{decision.ventaja.texto}</strong>
-                </p>
-              </section>
-            )}
+              {decision.ventaja && (
+                <Card eyebrow={TEXTOS.tituloVentaja} icon={<IconLayers />} ariaLabelledBy="ventaja-titulo">
+                  <div className="stat-block">
+                    <span className="stat-block__value">{decision.ventaja.puntos}</span>
+                    <span className="stat-block__label">
+                      <strong>{decision.ventaja.texto}</strong>
+                    </span>
+                  </div>
+                </Card>
+              )}
 
-            <section aria-labelledby="riesgo-titulo">
-              <h3 id="riesgo-titulo">
-                {TEXTOS.tituloRiesgoPrefijo}: {decision.riesgo.nivel}
-              </h3>
-              <p>{decision.riesgo.texto}</p>
-            </section>
+              <Card ariaLabelledBy="riesgo-titulo">
+                <h3 id="riesgo-titulo" className={`badge badge--${nivelTono(decision.riesgo.nivel)}`}>
+                  {TEXTOS.tituloRiesgoPrefijo}: {decision.riesgo.nivel}
+                </h3>
+                <p className="card-body-text">{decision.riesgo.texto}</p>
+              </Card>
 
-            <section aria-labelledby="calidad-titulo">
-              <h3 id="calidad-titulo">
-                {TEXTOS.tituloCalidadPrefijo}: {decision.calidad_datos.nivel}
-              </h3>
-              <p>{decision.calidad_datos.texto}</p>
-            </section>
-
-            {decision.razones.length > 0 && (
-              <section>
-                <button type="button" onClick={() => setMostrarRazones((valor) => !valor)}>
-                  {TEXTOS.verPorQue}
-                </button>
-                {mostrarRazones && (
-                  <ul>
-                    {decision.razones.map((razon) => (
-                      <li key={razon}>{razon}</li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
-
-            <footer>
-              <p>{decision.aviso}</p>
-            </footer>
+              <Card ariaLabelledBy="calidad-titulo">
+                <h3
+                  id="calidad-titulo"
+                  className={`badge badge--${nivelTono(decision.calidad_datos.nivel)}`}
+                >
+                  {TEXTOS.tituloCalidadPrefijo}: {decision.calidad_datos.nivel}
+                </h3>
+                <p className="card-body-text">{decision.calidad_datos.texto}</p>
+              </Card>
+            </div>
           </>
         )}
       </section>
 
-      <section aria-labelledby="estado-sistema-titulo">
-        <h2 id="estado-sistema-titulo">{TEXTOS.estadoSistema}</h2>
-        <ul>
-          <li>
-            {TEXTOS.kalshiConectado}: {estado?.kalshi_conectado ? "Sí" : "No"}
-          </li>
-          <li>
-            {TEXTOS.binanceConectado}: {estado?.binance_conectado ? "Sí" : "No"}
-          </li>
-          <li>
-            {TEXTOS.datosActualizados}: {estado?.datos_actualizados ? "Sí" : "No"}
-          </li>
+      <Card eyebrow={TEXTOS.estadoSistema} icon={<IconDatabase />} ariaLabelledBy="estado-sistema-titulo">
+        <div className="status-grid">
+          <div className="status-item">
+            <span
+              className={`status-item__icon ${estado?.kalshi_conectado ? "status-item__icon--ok" : "status-item__icon--off"}`}
+            >
+              {estado?.kalshi_conectado ? <IconWifi /> : <IconWifiOff />}
+            </span>
+            <span className="status-item__text">
+              <span className="status-item__label">{TEXTOS.kalshiConectado}</span>
+              <span className="status-item__value">{estado?.kalshi_conectado ? "Sí" : "No"}</span>
+            </span>
+          </div>
+
+          <div className="status-item">
+            <span
+              className={`status-item__icon ${estado?.binance_conectado ? "status-item__icon--ok" : "status-item__icon--off"}`}
+            >
+              {estado?.binance_conectado ? <IconWifi /> : <IconWifiOff />}
+            </span>
+            <span className="status-item__text">
+              <span className="status-item__label">{TEXTOS.binanceConectado}</span>
+              <span className="status-item__value">{estado?.binance_conectado ? "Sí" : "No"}</span>
+            </span>
+          </div>
+
+          <div className="status-item">
+            <span
+              className={`status-item__icon ${estado?.datos_actualizados ? "status-item__icon--ok" : "status-item__icon--off"}`}
+            >
+              <IconDatabase />
+            </span>
+            <span className="status-item__text">
+              <span className="status-item__label">{TEXTOS.datosActualizados}</span>
+              <span className="status-item__value">{estado?.datos_actualizados ? "Sí" : "No"}</span>
+            </span>
+          </div>
+
           {estado?.deriva && (
-            <li>
-              {TEXTOS.estadoDeriva}: {estado.deriva}
-            </li>
+            <div className="status-item">
+              <span
+                className={`status-item__icon ${TONO_A_ICONO_ESTADO[nivelDerivaTono(estado.deriva)]}`}
+              >
+                <IconGauge />
+              </span>
+              <p className="status-item__text status-item__text--inline">
+                {TEXTOS.estadoDeriva}: {estado.deriva}
+              </p>
+            </div>
           )}
-        </ul>
-      </section>
+        </div>
+      </Card>
 
       {!decision?.mercado && (
-        <footer>
+        <footer className="risk-notice">
           <p>{TEXTOS.avisoRiesgo}</p>
         </footer>
       )}
     </main>
   );
+}
+
+function nivelDerivaTono(deriva: string): keyof typeof TONO_A_ICONO_ESTADO {
+  if (deriva.includes("IMPORTANTE")) return "danger";
+  if (deriva.includes("LEVE")) return "warning";
+  return "success";
 }

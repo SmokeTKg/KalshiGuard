@@ -34,6 +34,8 @@ _ARCHIVOS_A_REVISAR = [
     _REPO_ROOT / "backend" / "app" / "presentation" / "spanish_dictionary.py",
     _REPO_ROOT / "backend" / "app" / "presentation" / "reason_texts.py",
     _REPO_ROOT / "backend" / "app" / "main.py",
+    *sorted((_REPO_ROOT / "frontend" / "src" / "components").glob("*.ts")),
+    *sorted((_REPO_ROOT / "frontend" / "src" / "components").glob("*.tsx")),
 ]
 
 # Sección 47: lista literal de términos a detectar.
