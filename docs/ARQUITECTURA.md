@@ -49,11 +49,20 @@ frontend (React + TS + Vite)  --GET-->  backend (FastAPI)  --GET-->  [Kalshi, Bi
 - 34 pruebas nuevas (69 en total): clientes HTTP contra `httpx.MockTransport` con una captura real de Kalshi, sincronización del libro de Binance con eventos sintéticos y con la forma real de payload, guarda WebSocket de solo lectura, y una prueba end-to-end que interpreta un mercado real de Kalshi con `MarketDirectionInterpreter`.
 - Verificado además, manualmente y una sola vez, contra producción real (no solo con mocks): `KalshiClient` descargó mercados reales de `KXBTC` y los interpretó correctamente; `BinanceClient` obtuvo el bid/ask real y una instantánea real del libro de BTCUSDT. Ver `docs/FUENTES_DE_DATOS.md`.
 
+## Persistencia e ingesta (`backend/app/models/`, `repositories/`, `ingestion/`, `workers/`, fase 4)
+
+- Modelos SQLAlchemy 2 (sección 14): `Market`, `MarketSnapshot`, `BinanceTick`, `BinanceOrderbookSnapshot`/`BinanceOrderbookLevel`, `Candle`, `DataQualityEvent`, `AuditEvent`. No existe una tabla `kalshi_orderbook_levels`: es una omisión deliberada (no hay libro de órdenes de Kalshi disponible sin autenticación, ver `docs/LIMITACIONES.md`).
+- Repositorios (`repositories/`): CRUD/upsert idempotente sobre esas tablas. `MarketRepository.upsert` usa `external_ticker` como clave natural; `MarketSnapshotRepository.record` usa un hash de contenido para no duplicar observaciones idénticas.
+- `DataQualityService` (sección 15): evalúa antigüedad, libros cruzados, profundidad insuficiente, diferencial amplio, huecos de secuencia y desalineación temporal entre proveedores; produce `BUENA`/`ACEPTABLE`/`INSUFICIENTE`.
+- Servicios de ingesta (`ingestion/`): `MarketDiscoveryService` (Kalshi → dominio → repositorio), `KalshiSnapshotService` (cotizaciones), `BinanceIngestionService` (ticks + ciclo de sincronización del libro local, incluida la resincronización tras un hueco).
+- `workers/ingestion_jobs.py` + `workers/scheduler.py`: cuatro tareas periódicas (APScheduler, `max_instances=1`) que abren su propia sesión de base de datos, nunca bloquean la API, y registran cada ejecución (éxito o fallo) en `AuditEvent`. Se pueden desactivar con `ENABLE_BACKGROUND_JOBS=false`.
+- **Verificado en vivo contra producción real**: se ejecutó el backend completo (`uvicorn`) con el planificador activo durante varios minutos; se confirmó en la base de datos SQLite que se persistieron ticks reales de Binance, instantáneas reales del libro de órdenes (estado `SYNCHRONIZED`) y eventos de auditoría reales — no simulados. Ver `docs/PLAN_DE_IMPLEMENTACION.md`, registro de la fase 4.
+- 34 pruebas nuevas (103 en total): repositorios contra SQLite en memoria, `DataQualityService` con las reglas de la sección 15, servicios de ingesta contra `httpx.MockTransport` con la captura real de Kalshi, y el registro de auditoría de `IngestionJobs`.
+
 ## Lo que deliberadamente no existe todavía
 
-- Cualquier tabla de dominio (`markets`, `market_snapshots`, `decision_records`, etc. — fase 4 y siguientes).
-- Orquestación en vivo de la ingesta (cuándo pedir instantáneas, reconectar, persistir — fase 4). Los clientes y el sincronizador del libro de órdenes son piezas probadas de forma aislada; nada los ejecuta todavía de forma continua.
 - Cualquier variable, modelo, calibración o motor de decisión (fases 5 a 9).
+- Un cliente WebSocket de Binance conectado de forma continua dentro del proceso de ingesta: `subscribe_diff_depth` (fase 3) existe y está probado, pero el ciclo periódico actual resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS` en vez de mantener una conexión persistente. Es una simplificación deliberada — ver `docs/RECUPERACION.md` — que podría mejorarse en una fase posterior si la latencia de segundos resulta insuficiente para las variables de la fase 5.
 
 ## Verificado vs. no verificado
 

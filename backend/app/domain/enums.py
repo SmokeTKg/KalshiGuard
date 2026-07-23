@@ -81,6 +81,17 @@ class EventType(enum.StrEnum):
     UNKNOWN_FORMAT = "UNKNOWN_FORMAT"
 
 
+class DataQualityEventType(enum.StrEnum):
+    """Tipos de incidente que `DataQualityService` puede detectar (sección 15)."""
+
+    STALE_DATA = "STALE_DATA"
+    SEQUENCE_GAP = "SEQUENCE_GAP"
+    CROSSED_BOOK = "CROSSED_BOOK"
+    INSUFFICIENT_DEPTH = "INSUFFICIENT_DEPTH"
+    WIDE_SPREAD = "WIDE_SPREAD"
+    TEMPORAL_MISALIGNMENT = "TEMPORAL_MISALIGNMENT"
+
+
 class ModelStatus(enum.StrEnum):
     """Estados del registro de modelos (sección 24)."""
 

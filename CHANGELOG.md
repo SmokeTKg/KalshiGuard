@@ -1,5 +1,15 @@
 # Changelog
 
+## Fase 4 — Persistencia e ingesta
+
+- Modelos SQLAlchemy 2 para `markets`, `market_snapshots`, `binance_ticks`, `binance_orderbook_snapshots`/`levels`, `candles`, `data_quality_events`, `audit_events`; migración generada y aplicada.
+- Repositorios idempotentes (upsert por ticker, deduplicación por hash de contenido).
+- `DataQualityService`: antigüedad, libros cruzados, profundidad insuficiente, diferencial amplio, huecos de secuencia, desalineación temporal entre proveedores.
+- Servicios de ingesta que unen clientes (fase 3) + dominio (fase 2) + repositorios: descubrimiento de mercados, cotizaciones de Kalshi, ticks y libro de Binance con resincronización.
+- Cuatro tareas periódicas (APScheduler) con bloqueo, sesiones propias, auditoría de cada ejecución, y capacidad de desactivarse por configuración.
+- Verificado en vivo contra producción real: 200 mercados reales de Kalshi descubiertos e interpretados, ticks y libro de órdenes reales de Binance persistidos.
+- 34 pruebas nuevas (103 en total); dos bugs reales corregidos (desempate de `latest_for_market`, umbral de desalineación temporal). Nuevo documento `docs/RECUPERACION.md`.
+
 ## Fase 3 — Clientes de datos (Kalshi, Binance)
 
 - `KalshiClient`: cliente de solo lectura sobre los cuatro endpoints públicos de Kalshi (mercados, mercado individual, eventos, velas). Sin método de libro de órdenes: ese endpoint y toda la API de WebSocket de Kalshi exigen autenticación, y la sección 9.1 prohíbe usar endpoints privados (decisión documentada en `docs/DECISIONES_ARQUITECTONICAS.md`, D7).

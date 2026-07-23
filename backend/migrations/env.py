@@ -7,10 +7,19 @@ from alembic import context
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import get_settings
-from app.models.base import Base, get_engine
 
-# Importa aquí todos los módulos de modelos para que Base.metadata los conozca
-# a medida que se agreguen en fases posteriores (ver docs/MODELO_DE_DECISION.md).
+# Importa aquí todos los módulos de modelos para que Base.metadata los conozca,
+# a medida que se agreguen en fases posteriores.
+from app.models import (  # noqa: F401  (necesarios para el registro de metadata)
+    audit_event,
+    binance_orderbook,
+    binance_tick,
+    candle,
+    data_quality_event,
+    market,
+    market_snapshot,
+)
+from app.models.base import Base, get_engine
 
 config = context.config
 

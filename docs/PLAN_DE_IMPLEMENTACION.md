@@ -35,7 +35,7 @@ Cada fase termina con: verificación ejecutable, actualización de este document
 - [x] **Fase 1** — Base del monorepositorio: backend/frontend arrancables, configuración tipada, Docker, base de datos, migraciones, calidad de código, CI mínimo.
 - [x] **Fase 2** — Dominio: entidades, estados, tipos, `MarketDirectionInterpreter`, reglas direccionales, pruebas.
 - [x] **Fase 3** — Clientes de datos: Kalshi, Binance, reconexión, validación, guardas de solo-lectura, pruebas.
-- [ ] **Fase 4** — Persistencia e ingesta: repositorios, servicios, tareas periódicas, calidad de datos, recuperación, índices.
+- [x] **Fase 4** — Persistencia e ingesta: repositorios, servicios, tareas periódicas, calidad de datos, recuperación, índices.
 - [ ] **Fase 5** — Variables: Bitcoin, Kalshi, cruzadas, paredes, versionado, prevención de fuga.
 - [ ] **Fase 6** — Decisión inicial segura: estado de validación, probabilidad de mercado, riesgo, presentación, registro inmutable, interfaz operativa.
 - [ ] **Fase 7** — Resultados y evaluación: resolución oficial, etiquetas, métricas, informes, historial.
@@ -99,3 +99,18 @@ Construido y verificado, incluyendo contra producción real:
 - ruff, mypy y pytest en verde.
 
 No construido todavía: la orquestación en vivo de la ingesta (cuándo pedir instantáneas, reconectar, persistir observaciones) — eso es la fase 4. Los clientes y el sincronizador del libro existen y están probados de forma aislada, pero nada los ejecuta todavía de forma continua ni los persiste.
+
+### Fase 4 — completada
+
+Construido y verificado, incluyendo con el proceso real corriendo en vivo contra producción:
+
+- Modelos SQLAlchemy 2 (sección 14): `Market`, `MarketSnapshot`, `BinanceTick`, `BinanceOrderbookSnapshot`/`BinanceOrderbookLevel`, `Candle`, `DataQualityEvent`, `AuditEvent`. Migración generada por autogenerate y aplicada (`fb42d6a69e47`).
+- Repositorios idempotentes: `MarketRepository.upsert` (por `external_ticker`), `MarketSnapshotRepository.record` (deduplicación por hash de contenido — una prueba encontró y corrigió un desempate faltante en `latest_for_market` cuando dos observaciones comparten `provider_timestamp`), `BinanceRepository`, `DataQualityRepository`, `AuditRepository`.
+- `DataQualityService` (sección 15): antigüedad, libros cruzados, profundidad insuficiente, diferencial amplio, hueco de secuencia, desalineación temporal — con una corrección de diseño real durante las pruebas (el umbral de desalineación no puede ser el *mayor* de los dos umbrales de antigüedad, porque entonces nunca podría dispararse sin que ya hubiera disparado antes la antigüedad individual; se corrigió a usar el *menor*).
+- Servicios de ingesta: `MarketDiscoveryService`, `KalshiSnapshotService`, `BinanceIngestionService` (incluye el ciclo completo de resincronización del libro de Binance).
+- `IngestionJobs` + `build_scheduler` (APScheduler, sección 43): cuatro tareas periódicas idempotentes, cada una con su propia sesión de base de datos, `max_instances=1`, registro de éxito/fallo en `AuditEvent`, y capacidad de desactivarse con `ENABLE_BACKGROUND_JOBS=false`. Integrado en el ciclo de vida de FastAPI (`lifespan`).
+- **Verificación en vivo contra producción real** (no solo pruebas unitarias): se arrancó el backend completo con el planificador activo durante varios minutos. Se confirmó en la base de datos: **200 mercados reales** de la serie `KXBTC` descubiertos e interpretados (incluyendo tipos `PRICE_ABOVE_THRESHOLD_AT_CLOSE`, `PRICE_BELOW_THRESHOLD_AT_CLOSE` y `PRICE_WITHIN_RANGE`, todos `COMPATIBLE`), ticks reales de BTCUSDT, instantáneas reales del libro de órdenes de Binance en estado `SYNCHRONIZED`, y eventos de auditoría reales para cada ejecución exitosa. En el primer ciclo, `kalshi_snapshots` corrió antes de que `market_discovery` hubiera insertado mercados (ambas tareas se dispararon en el mismo instante inicial), por lo que no se guardó ninguna cotización todavía — comportamiento esperado que se autocorrige en el siguiente ciclo de 60 segundos, ya verificado también.
+- 34 pruebas nuevas (103 en total) — dos bugs reales encontrados y corregidos por las propias pruebas (ver arriba). ruff, mypy y pytest en verde.
+- Nuevo documento: `docs/RECUPERACION.md`.
+
+No construido todavía: variables, modelos, calibración, motor de decisión (fases 5-9). El stream de WebSocket de Binance (`subscribe_diff_depth`, fase 3) está probado pero no conectado de forma continua dentro del proceso — el ciclo actual resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS`, una simplificación deliberada documentada en `docs/ARQUITECTURA.md`.

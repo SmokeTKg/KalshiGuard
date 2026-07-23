@@ -77,9 +77,7 @@ def map_market_to_raw_input(market: dict[str, Any]) -> RawMarketInput:
         title=str(market.get("title", "")),
         subtitle=str(market.get("subtitle") or market.get("yes_sub_title") or ""),
         rules_text=" ".join(
-            part
-            for part in (market.get("rules_primary"), market.get("rules_secondary"))
-            if part
+            part for part in (market.get("rules_primary"), market.get("rules_secondary")) if part
         ),
         resolution_source=str(resolution_source),
         open_time=_parse_kalshi_timestamp(market.get("open_time")),

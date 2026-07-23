@@ -1,6 +1,10 @@
 # Auditoría de solo lectura
 
-Versión en español de [`READ_ONLY_AUDIT.md`](../READ_ONLY_AUDIT.md), regenerada al final de la fase 3 (clientes de Kalshi/Binance). Generada anteriormente al final de la fase 1 (estado vacío, sin clientes todavía).
+Versión en español de [`READ_ONLY_AUDIT.md`](../READ_ONLY_AUDIT.md), regenerada al final de la fase 4 (persistencia e ingesta). Generada anteriormente al final de la fase 3 (clientes de Kalshi/Binance) y la fase 1 (estado vacío, sin clientes todavía).
+
+## Adición de la fase 4: un planificador en ejecución continua
+
+La fase 4 agrega `IngestionJobs`/`build_scheduler`, que ejecutan cuatro tareas periódicas indefinidamente dentro del proceso de FastAPI. Esto se probó manualmente en vivo contra producción durante varios minutos (ver `docs/PLAN_DE_IMPLEMENTACION.md`, registro de la fase 4): cada solicitud externa observada en los registros fue `GET` (confirmado por el registro de solicitudes de `httpx`), y cada escritura ocurrió únicamente contra la base de datos SQLite local, nunca contra Kalshi o Binance. La búsqueda automática de verbos de escritura de esta auditoría cubre `app/ingestion/` y `app/workers/` igual que cualquier otro módulo.
 
 ## Método
 

@@ -2,7 +2,7 @@
 
 > Análisis de solo lectura de mercados de Bitcoin en Kalshi. No ejecuta operaciones.
 
-**Estado actual: Fase 3 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
+**Estado actual: Fase 4 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
 
 ## 1. Qué hace KalshiGuard
 
@@ -68,7 +68,14 @@ Estado actual: 11 pruebas de backend y 2 de frontend, todas en verde.
 
 ## 8. Cómo ejecutar ingesta / entrenar / resolver resultados
 
-Todavía no implementado (fases 3 a 9). Este README se actualizará cuando existan estos comandos.
+La ingesta ya funciona y arranca automáticamente junto con el backend (`ENABLE_BACKGROUND_JOBS=true` por defecto): cuatro tareas periódicas descubren mercados de Bitcoin en Kalshi, guardan sus cotizaciones, y mantienen actualizados los ticks y el libro de órdenes local de BTCUSDT en Binance. Para desactivarla:
+
+```bash
+# En .env
+ENABLE_BACKGROUND_JOBS=false
+```
+
+Entrenar modelos y resolver resultados: todavía no implementado (fases 7 y 8). Este README se actualizará cuando existan esos comandos.
 
 ## 9. Cómo interpretar los estados
 
@@ -87,8 +94,8 @@ Esto ejecuta `backend/tests/test_read_only_guard.py`, que:
 
 ## 11. Limitaciones actuales
 
-- Los clientes de Kalshi y Binance existen y están verificados contra producción real (fase 3), pero nada los ejecuta todavía de forma continua ni persiste lo que reciben — eso es la fase 4 (ingesta).
 - Kalshi no expone el libro de órdenes completo ni WebSocket sin autenticación; KalshiGuard usa solo el mejor bid/ask público. Ver `docs/LIMITACIONES.md`.
+- El libro de órdenes de Binance se resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS` en vez de mantener una conexión WebSocket continua dentro del proceso (el cliente WebSocket existe y está probado, ver `docs/ARQUITECTURA.md`).
 - No hay modelo entrenado; cualquier futura pantalla de decisión mostrará `VALIDACIÓN EN CURSO` hasta que existan mercados resueltos.
 - Docker no se ha probado en este entorno.
 - La mayoría de los documentos listados en la especificación original (`docs/VARIABLES.md`, `docs/CALIBRACION.md`, `docs/DERIVA.md`, etc.) todavía no existen porque documentarían funcionalidad que aún no se construyó. Se crearán en la fase correspondiente para que la documentación siempre describa código real.

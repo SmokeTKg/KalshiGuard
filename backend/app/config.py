@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     market_refresh_seconds: int = Field(default=60, gt=0)
     decision_refresh_seconds: int = Field(default=15, gt=0)
 
+    # Tareas periódicas (sección 43: "Poder desactivarse por configuración").
+    enable_background_jobs: bool = Field(default=True)
+    binance_tick_seconds: int = Field(default=5, gt=0)
+    binance_orderbook_refresh_seconds: int = Field(default=10, gt=0)
+
     # Calidad y riesgo
     stale_binance_seconds: int = Field(default=10, gt=0)
     stale_kalshi_seconds: int = Field(default=30, gt=0)

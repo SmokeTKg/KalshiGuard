@@ -1,6 +1,10 @@
 # Read-Only Audit
 
-Regenerated at the end of Phase 3 (Kalshi/Binance clients). Previously generated at the end of Phase 1 (empty state, no clients yet).
+Regenerated at the end of Phase 4 (persistence and ingestion). Previously generated at the end of Phase 3 (Kalshi/Binance clients) and Phase 1 (empty state, no clients yet).
+
+## Phase 4 addition: a live, continuously-running scheduler
+
+Phase 4 adds `IngestionJobs`/`build_scheduler`, which run four periodic jobs indefinitely inside the FastAPI process. This was manually run live against production for several minutes (see `docs/PLAN_DE_IMPLEMENTACION.md`, Phase 4 log): every external call observed in the logs was `GET` (confirmed via `httpx` request logging), and every write happened only against the local SQLite database, never against Kalshi or Binance. The automated write-verb grep in this audit covers `app/ingestion/` and `app/workers/` the same as every other module.
 
 ## Method
 

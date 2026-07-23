@@ -20,6 +20,10 @@ Sin WebSocket disponible, los datos de Kalshi se actualizan por sondeo periódic
 
 Kalshi distingue `greater` de `greater_or_equal` (y `less` de `less_or_equal`), pero el dominio de KalshiGuard solo tiene `GREATER_THAN`/`LESS_THAN`. Se tratan como equivalentes bajo el supuesto de que la probabilidad de que el precio de cierre sea exactamente igual al umbral es, en la práctica, cero para un activo continuo como Bitcoin. No se ha observado ningún mercado real con `strike_type` `functional`, `custom` o `structured`; si aparecen, caerán al análisis de texto y probablemente se marcarán `MERCADO NO COMPATIBLE` hasta que se investiguen específicamente.
 
+## Binance: resincronización periódica por REST, no WebSocket continuo (fase 4)
+
+`subscribe_diff_depth` (fase 3) y `ReadOnlyWebSocketClient` existen y están probados, pero el ciclo de ingesta actual (`BinanceIngestionService.refresh_orderbook_snapshot`, fase 4) resincroniza el libro local pidiendo una instantánea REST completa cada `BINANCE_ORDERBOOK_REFRESH_SECONDS`, en vez de mantener una conexión WebSocket abierta de forma continua dentro del proceso de ingesta. Es una simplificación deliberada para esta fase: mantener una conexión WebSocket persistente con reconexión automática dentro de un proceso de larga duración añade complejidad operativa (manejo de desconexiones, backoff, buffering) que no se pudo verificar de forma sostenida en este entorno de desarrollo. Si la latencia de segundos resulta insuficiente para las variables de la fase 5, esto se revisará.
+
 ## Sin verificación en Docker
 
 Ver `docs/ARQUITECTURA.md` — Docker no está disponible en este entorno de desarrollo, así que `docker-compose.yml` y los `Dockerfile` no se han ejecutado, solo revisado por inspección.

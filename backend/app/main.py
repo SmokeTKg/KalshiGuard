@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,10 +13,28 @@ from fastapi.responses import JSONResponse
 from app.api.health import router as health_router
 from app.config import get_settings
 from app.logging_config import configure_logging, get_logger
+from app.models.base import get_session_factory
+from app.workers.scheduler import build_scheduler
 
 settings = get_settings()
 configure_logging(settings.log_level)
 logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    scheduler = None
+    if settings.enable_background_jobs and settings.app_env != "test":
+        scheduler = build_scheduler(settings, get_session_factory())
+        scheduler.start()
+        logger.info("planificador_iniciado")
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
+            logger.info("planificador_detenido")
+
 
 app = FastAPI(
     title="KalshiGuard",
@@ -23,6 +42,7 @@ app = FastAPI(
         "Análisis de solo lectura de mercados de Bitcoin en Kalshi. No ejecuta operaciones."
     ),
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
