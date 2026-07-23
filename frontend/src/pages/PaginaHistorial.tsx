@@ -146,9 +146,10 @@ export function PaginaHistorial() {
 
         {historial && historial.decisiones.length === 0 && (
           <Card>
-            <p className="card-body-text" style={{ margin: 0, textAlign: "center" }}>
-              {TEXTOS.sinRegistrosHistorial}
-            </p>
+            <div className="empty-state">
+              <IconSearch />
+              <p className="empty-state__title">{TEXTOS.sinRegistrosHistorial}</p>
+            </div>
           </Card>
         )}
 
@@ -181,11 +182,13 @@ export function PaginaHistorial() {
                     <td className="numeric">
                       {formatearPorcentaje(item.probabilidad_mercado_porcentaje)}
                     </td>
-                    <td>{item.resultado_oficial ?? TEXTOS.sinResultadoOficial}</td>
+                    <td title={item.resultado_oficial ?? TEXTOS.sinResultadoOficial}>
+                      {item.resultado_oficial ?? TEXTOS.sinResultadoOficial}
+                    </td>
                     <td>
                       <NivelBadge nivel={item.estado} />
                     </td>
-                    <td>{item.modelo}</td>
+                    <td title={item.modelo}>{item.modelo}</td>
                   </tr>
                 ))}
               </tbody>

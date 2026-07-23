@@ -5,7 +5,7 @@
   --color-border: #e3e7ee;
   --color-text: #10151f;
   --color-text-muted: #626b7a;
-  --color-text-faint: #8b93a1;
+  --color-text-faint: #6b7280;
 
   --color-header-bg: #0b1220;
   --color-header-text: #eef1f6;
@@ -14,15 +14,19 @@
   --color-primary: #2454ff;
   --color-primary-dark: #1739bf;
 
-  --color-success: #0f9d58;
+  /* Todos los colores de tono (success/danger/warning) se eligieron para dar
+     al menos 4.5:1 de contraste sobre su propio `-bg` (WCAG AA para texto
+     normal) — verificado calculando la relación de contraste real contra el
+     fondo renderizado, no a ojo. */
+  --color-success: #0a6b3b;
   --color-success-bg: #e3f7ec;
   --color-success-border: #b7e9cd;
 
-  --color-danger: #d9342b;
+  --color-danger: #b8241c;
   --color-danger-bg: #fce9e8;
   --color-danger-border: #f3c1bd;
 
-  --color-warning: #b6740a;
+  --color-warning: #8a5a08;
   --color-warning-bg: #fdf2df;
   --color-warning-border: #f2ddaa;
 
@@ -274,6 +278,12 @@ a {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   padding: 20px 22px;
+  /* Sin esto, una tarjeta con contenido que no puede encogerse (un badge de
+     una sola línea con texto largo, p. ej. "Calidad de datos: INSUFICIENTE")
+     fuerza a su columna de grid a crecer más allá de su 1fr equitativo,
+     "robando" espacio a las tarjetas vecinas y dejando columnas de ancho
+     desigual. */
+  min-width: 0;
 }
 
 .card + .card {
@@ -397,6 +407,14 @@ a {
 .badge--lg {
   font-size: 15px;
   padding: 8px 16px;
+}
+
+/* Encabezados de tarjeta con estilo de insignia (riesgo/calidad): el nivel es
+   un veredicto y nunca debe truncarse, así que a diferencia de una insignia
+   normal, sí puede envolver en dos líneas dentro de una tarjeta angosta. */
+.badge--heading {
+  white-space: normal;
+  text-align: left;
 }
 
 .badge--success {
@@ -748,6 +766,7 @@ a {
   font-weight: 500;
   color: var(--color-text);
   padding: 8px 10px;
+  height: 37px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -772,6 +791,7 @@ table.data-table {
   border-collapse: collapse;
   font-size: 13.5px;
   min-width: 720px;
+  table-layout: fixed;
 }
 
 .data-table thead th {
@@ -784,13 +804,85 @@ table.data-table {
   padding: 12px 14px;
   background: var(--color-surface-alt);
   border-bottom: 1px solid var(--color-border);
-  white-space: nowrap;
+  /* A diferencia de las celdas de datos, los encabezados sí pueden envolver
+     en dos líneas — "Probabilidad estimada" es más largo que cualquier
+     valor real de esa columna ("64 %"), así que ajustar por el encabezado
+     desperdiciaría espacio de las demás columnas. */
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.3;
 }
 
 .data-table tbody td {
   padding: 12px 14px;
   border-bottom: 1px solid var(--color-border);
   vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Anchos fijos por columna (`table-layout: fixed`): sin esto, el navegador
+   le da a cada columna el ancho que necesite su contenido más largo sin
+   forzar salto de línea, lo que empujaba la tabla completa más allá de su
+   contenedor incluso en pantallas de escritorio normales. "Mercado" es la
+   única columna donde el contenido importa más que caber en una línea, así
+   que es la única que sí permite salto de línea. */
+.data-table th:nth-child(1),
+.data-table td:nth-child(1) {
+  width: 14%;
+}
+.data-table th:nth-child(2),
+.data-table td:nth-child(2) {
+  width: 20%;
+}
+.data-table td:nth-child(2) {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+/* Decisión y Estado son veredictos (uno de seis códigos posibles, de 4 a 21
+   caracteres — "SUBE" a "MERCADO NO COMPATIBLE" — o uno de los cuatro
+   estados del historial): nunca deben truncarse con puntos suspensivos, así
+   que se les permite envolver en vez de recortar el texto. */
+.data-table th:nth-child(3),
+.data-table td:nth-child(3) {
+  width: 16%;
+}
+.data-table td:nth-child(3) {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.data-table th:nth-child(4),
+.data-table td:nth-child(4) {
+  width: 10%;
+}
+.data-table th:nth-child(5),
+.data-table td:nth-child(5) {
+  width: 10%;
+}
+.data-table th:nth-child(6),
+.data-table td:nth-child(6) {
+  width: 10%;
+}
+.data-table th:nth-child(7),
+.data-table td:nth-child(7) {
+  width: 11%;
+}
+.data-table td:nth-child(7) {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.data-table th:nth-child(8),
+.data-table td:nth-child(8) {
+  width: 9%;
+}
+
+.data-table td:nth-child(3) .badge,
+.data-table td:nth-child(7) .badge {
+  white-space: normal;
 }
 
 .data-table tbody tr:last-child td {

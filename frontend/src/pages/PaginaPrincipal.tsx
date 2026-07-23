@@ -195,7 +195,10 @@ export function PaginaPrincipal() {
               )}
 
               <Card ariaLabelledBy="riesgo-titulo">
-                <h3 id="riesgo-titulo" className={`badge badge--${nivelTono(decision.riesgo.nivel)}`}>
+                <h3
+                  id="riesgo-titulo"
+                  className={`badge badge--heading badge--${nivelTono(decision.riesgo.nivel)}`}
+                >
                   {TEXTOS.tituloRiesgoPrefijo}: {decision.riesgo.nivel}
                 </h3>
                 <p className="card-body-text">{decision.riesgo.texto}</p>
@@ -204,7 +207,7 @@ export function PaginaPrincipal() {
               <Card ariaLabelledBy="calidad-titulo">
                 <h3
                   id="calidad-titulo"
-                  className={`badge badge--${nivelTono(decision.calidad_datos.nivel)}`}
+                  className={`badge badge--heading badge--${nivelTono(decision.calidad_datos.nivel)}`}
                 >
                   {TEXTOS.tituloCalidadPrefijo}: {decision.calidad_datos.nivel}
                 </h3>
