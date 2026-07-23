@@ -8,11 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.entities import NormalizedMarket
 from app.domain.enums import (
     Comparator,
+    DataQualityLevel,
     EventType,
+    FavoredSide,
     MarketCompatibility,
     MarketStatus,
+    OperationalOutcome,
     PriceDirection,
+    RiskLevel,
 )
+from app.repositories.decision_record_repository import DecisionRecordRepository
 from app.repositories.market_repository import MarketRepository
 
 OPEN = datetime(2026, 1, 1, tzinfo=UTC)
@@ -147,3 +152,72 @@ async def test_incompatible_market_persists_reason_and_null_thresholds(
     assert market.compatibility == MarketCompatibility.INCOMPATIBLE
     assert market.threshold is None
     assert market.incompatibility_reason == "El activo no es Bitcoin."
+
+
+async def test_list_closed_with_unresolved_decisions(db_session: AsyncSession) -> None:
+    market_repo = MarketRepository(db_session)
+    decision_repo = DecisionRecordRepository(db_session)
+
+    closed_unresolved = await market_repo.upsert(
+        external_ticker="KXBTC-CLOSED-UNRESOLVED",
+        series_ticker="KXBTC",
+        title="t",
+        subtitle="s",
+        rules_text="r",
+        status=MarketStatus.CLOSED,
+        normalized=_normalized(),
+    )
+    closed_resolved = await market_repo.upsert(
+        external_ticker="KXBTC-CLOSED-RESOLVED",
+        series_ticker="KXBTC",
+        title="t",
+        subtitle="s",
+        rules_text="r",
+        status=MarketStatus.RESOLVED,
+        normalized=_normalized(),
+    )
+    still_open = await market_repo.upsert(
+        external_ticker="KXBTC-OPEN",
+        series_ticker="KXBTC",
+        title="t",
+        subtitle="s",
+        rules_text="r",
+        status=MarketStatus.OPEN,
+        normalized=_normalized(window_start=OPEN, window_end=CLOSE + timedelta(days=365)),
+    )
+
+    await decision_repo.create(
+        market_id=closed_unresolved.id,
+        timestamp_decision=CLOSE,
+        outcome=OperationalOutcome.VALIDATING,
+        risk=RiskLevel.LOW,
+        data_quality=DataQualityLevel.GOOD,
+        reasons=["NO_CHAMPION_MODEL"],
+    )
+    resolved_record = await decision_repo.create(
+        market_id=closed_resolved.id,
+        timestamp_decision=CLOSE,
+        outcome=OperationalOutcome.VALIDATING,
+        risk=RiskLevel.LOW,
+        data_quality=DataQualityLevel.GOOD,
+        reasons=["NO_CHAMPION_MODEL"],
+    )
+
+    await decision_repo.attach_resolution(
+        resolved_record,
+        official_outcome=FavoredSide.YES,
+        resolved_at=CLOSE + timedelta(hours=1),
+    )
+    await decision_repo.create(
+        market_id=still_open.id,
+        timestamp_decision=OPEN,
+        outcome=OperationalOutcome.VALIDATING,
+        risk=RiskLevel.LOW,
+        data_quality=DataQualityLevel.GOOD,
+        reasons=["NO_CHAMPION_MODEL"],
+    )
+
+    candidates = await market_repo.list_closed_with_unresolved_decisions(
+        before=CLOSE + timedelta(days=1)
+    )
+    assert [m.id for m in candidates] == [closed_unresolved.id]

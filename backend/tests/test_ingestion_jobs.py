@@ -14,9 +14,20 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
 from app.domain.entities import NormalizedMarket
-from app.domain.enums import Comparator, EventType, MarketCompatibility, MarketStatus
+from app.domain.enums import (
+    Comparator,
+    DataQualityLevel,
+    EventType,
+    MarketCompatibility,
+    MarketStatus,
+    OperationalOutcome,
+    ResolutionStatus,
+    RiskLevel,
+)
 from app.models.audit_event import AuditEvent
+from app.models.decision_record import DecisionRecord
 from app.models.market_snapshot import MarketSnapshot
+from app.repositories.decision_record_repository import DecisionRecordRepository
 from app.repositories.market_repository import MarketRepository
 from app.workers.ingestion_jobs import IngestionJobs
 
@@ -154,3 +165,64 @@ async def test_kalshi_snapshots_body_commits_incrementally(
         snapshots = (await check_session.execute(select(MarketSnapshot))).scalars().all()
     assert len(snapshots) == 1
     assert snapshots[0].market_id == market_a_id
+
+
+async def test_outcome_resolution_body_resolves_a_finalized_market(
+    db_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    normalized = NormalizedMarket(
+        asset="BTC",
+        event_type=EventType.PRICE_ABOVE_THRESHOLD_AT_CLOSE,
+        comparator=Comparator.GREATER_THAN,
+        threshold=Decimal("100000"),
+        threshold_high=None,
+        window_start=datetime(2026, 1, 1, tzinfo=UTC),
+        window_end=datetime(2026, 1, 1, 1, tzinfo=UTC),
+        resolution_source="Kalshi",
+        favorable_direction_yes=None,
+        favorable_direction_no=None,
+        horizon_seconds=None,
+        compatibility=MarketCompatibility.COMPATIBLE,
+        incompatibility_reason=None,
+        interpretation_confidence=1.0,
+    )
+    async with db_session_factory() as seed_session:
+        market = await MarketRepository(seed_session).upsert(
+            external_ticker="KXBTC-RESOLUTION-TEST",
+            series_ticker="KXBTC",
+            title="t",
+            subtitle="s",
+            rules_text="r",
+            status=MarketStatus.CLOSED,
+            normalized=normalized,
+        )
+        record = await DecisionRecordRepository(seed_session).create(
+            market_id=market.id,
+            timestamp_decision=datetime(2026, 1, 1, tzinfo=UTC),
+            outcome=OperationalOutcome.VALIDATING,
+            risk=RiskLevel.LOW,
+            data_quality=DataQualityLevel.GOOD,
+            reasons=["NO_CHAMPION_MODEL"],
+        )
+        await seed_session.commit()
+        record_id = record.id
+
+    fake_client = _FakeKalshiClient(
+        {"KXBTC-RESOLUTION-TEST": {"status": "finalized", "result": "yes"}}
+    )
+    jobs = _jobs(db_session_factory)
+
+    async with db_session_factory() as session:
+        with patch("app.workers.ingestion_jobs.KalshiClient", return_value=fake_client):
+            context = await jobs._outcome_resolution_body(session)
+        await session.commit()
+
+    assert context["markets_resolved"] == 1
+    assert context["records_resolved"] == 1
+    assert context["errors"] == []
+
+    async with db_session_factory() as check_session:
+        resolved = await check_session.get(DecisionRecord, record_id)
+    assert resolved is not None
+    assert resolved.resolved is True
+    assert resolved.resolution_status == ResolutionStatus.ABSTENTION

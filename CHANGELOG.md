@@ -1,5 +1,15 @@
 # Changelog
 
+## Fase 7 — Resolución y evaluación
+
+- `OutcomeResolver` (sección 31): busca mercados cerrados con decisiones sin resolver, consulta el resultado oficial real de Kalshi (`GetMarket`, nunca Binance), y adjunta la resolución sin tocar la predicción original.
+- `ResolutionStatus` (`PENDING`/`HIT`/`MISS`/`ABSTENTION`) derivado por `classify_resolution`, una función pura que compara el lado favorecido contra el resultado oficial — persistido para permitir filtrado indexado en el historial.
+- `EvaluationMetricsService` (sección 14.13): precisión de señales, tasa de abstención, cobertura (calculables hoy); Brier score, pérdida logarítmica y error de calibración implementados y probados, pero honestamente `None` sobre datos reales hasta que exista un modelo (fase 8).
+- `GET /decisions/history` ampliado (todos los mercados, filtros por estado/mercado/fecha, paginación) y nuevo `GET /decisions/metrics`; nueva tarea periódica `outcome_resolution`.
+- Frontend: página de "Historial" con tabla filtrable y métricas siempre junto a su tamaño de muestra, sin celebrar aciertos ni esconder errores.
+- Verificado en vivo contra producción: valores reales de Kalshi para mercados liquidados confirmados (`status="finalized"`, `result="yes"|"no"`) antes de implementar el resolver contra esos valores exactos; la tarea `outcome_resolution` corrió sin errores contra producción real en cada ciclo.
+- 26 pruebas nuevas de backend (288 en total), 5 nuevas de frontend (11 en total). Nuevo documento `docs/RESOLUCION_Y_EVALUACION.md`.
+
 ## Fase 6 — Decisión inicial segura y presentación
 
 - `ProbabilityService`/`NoChampionModel`, `MarketProbabilityService`/`compute_edge`, `RiskAssessmentService` y `DecisionEngine` (secciones 24, 27, 29): la cadena pseudológica completa de decisión, honesta por diseño — sin modelo entrenado todavía, el resultado es `VALIDACIÓN EN CURSO`, nunca un `SUBE`/`BAJA` simulado.

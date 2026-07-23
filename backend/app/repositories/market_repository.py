@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -10,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities import NormalizedMarket
 from app.domain.enums import MarketStatus
+from app.models.decision_record import DecisionRecord
 from app.models.market import Market
 
 
@@ -80,4 +82,21 @@ class MarketRepository:
                 Market.status == MarketStatus.OPEN,
             )
         )
+        return list(result.scalars().all())
+
+    async def list_closed_with_unresolved_decisions(
+        self, before: datetime | None = None
+    ) -> list[Market]:
+        """Mercados cuyo cierre ya pasó y que tienen al menos un `DecisionRecord`
+        todavía sin resolver (sección 31: candidatos para `OutcomeResolver`)."""
+
+        stmt = (
+            select(Market)
+            .join(DecisionRecord, DecisionRecord.market_id == Market.id)
+            .where(DecisionRecord.resolved.is_(False))
+            .distinct()
+        )
+        if before is not None:
+            stmt = stmt.where(Market.close_time <= before)
+        result = await self._session.execute(stmt)
         return list(result.scalars().all())

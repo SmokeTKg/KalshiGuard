@@ -20,6 +20,7 @@ from app.domain.enums import (
     FavoredSide,
     OperationalOutcome,
     PriceDirection,
+    ResolutionStatus,
     RiskLevel,
 )
 from app.models.base import Base
@@ -65,5 +66,14 @@ class DecisionRecord(Base):
     resolved: Mapped[bool] = mapped_column(Boolean, default=False)
     official_outcome: Mapped[str | None] = mapped_column(String(8), nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # Siempre tiene un valor (por defecto PENDING) para que filtrar por estado
+    # en `GET /decisions/history` (sección 38) sea un WHERE indexado, no un
+    # recorrido de todo el historial en Python (sección 20-ish: "el cálculo no
+    # debe depender de procesar todo el historial en cada solicitud").
+    resolution_status: Mapped[ResolutionStatus] = mapped_column(
+        sa.Enum(ResolutionStatus, native_enum=False, length=16),
+        default=ResolutionStatus.PENDING,
+        index=True,
+    )
 
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())

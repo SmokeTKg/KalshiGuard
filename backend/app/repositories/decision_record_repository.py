@@ -18,9 +18,12 @@ from app.domain.enums import (
     FavoredSide,
     OperationalOutcome,
     PriceDirection,
+    ResolutionStatus,
     RiskLevel,
 )
+from app.domain.outcome_classification import classify_resolution
 from app.models.decision_record import DecisionRecord
+from app.models.market import Market
 
 
 class DecisionRecordRepository:
@@ -71,6 +74,7 @@ class DecisionRecordRepository:
             input_hash=input_hash,
             time_remaining_seconds=time_remaining_seconds,
             resolved=False,
+            resolution_status=ResolutionStatus.PENDING,
         )
         self._session.add(record)
         await self._session.flush()
@@ -94,28 +98,86 @@ class DecisionRecordRepository:
         )
         return list(result.scalars().all())
 
-    async def list_unresolved_past_close(
-        self, before: datetime, limit: int = 500
+    async def list_unresolved_for_market(
+        self, market_id: int, limit: int = 500
     ) -> list[DecisionRecord]:
-        """Registros aún sin resolver cuya decisión se tomó antes de `before`
-        (fase 7: candidatos a buscar un resultado oficial)."""
+        """Registros de un mercado aún sin resolver (fase 7: candidatos a
+        adjuntarles un resultado oficial una vez que el mercado cierra)."""
 
         result = await self._session.execute(
             select(DecisionRecord)
-            .where(DecisionRecord.resolved.is_(False), DecisionRecord.timestamp_decision <= before)
+            .where(DecisionRecord.market_id == market_id, DecisionRecord.resolved.is_(False))
             .order_by(DecisionRecord.timestamp_decision.asc())
             .limit(limit)
         )
         return list(result.scalars().all())
 
     async def attach_resolution(
-        self, record: DecisionRecord, *, official_outcome: str, resolved_at: datetime
+        self, record: DecisionRecord, *, official_outcome: FavoredSide, resolved_at: datetime
     ) -> DecisionRecord:
         """Única operación de "actualización" permitida: nunca toca la
-        predicción original, solo adjunta el resultado oficial."""
+        predicción original, solo adjunta el resultado oficial y el estado
+        derivado frente a él (sección 38)."""
 
         record.resolved = True
-        record.official_outcome = official_outcome
+        record.official_outcome = official_outcome.value
         record.resolved_at = resolved_at
+        record.resolution_status = classify_resolution(
+            outcome=record.outcome,
+            favored_side=record.favored_side,
+            official_outcome=official_outcome,
+        )
         await self._session.flush()
         return record
+
+    async def list_history(
+        self,
+        *,
+        market_ticker: str | None = None,
+        resolution_status: ResolutionStatus | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[tuple[DecisionRecord, Market]]:
+        """Historial paginado y filtrable entre todos los mercados (sección 38).
+
+        Los filtros se aplican como cláusulas `WHERE` sobre columnas indexadas
+        (`resolution_status`, `timestamp_decision`, `market.external_ticker`),
+        no recorriendo todo el historial en Python."""
+
+        stmt = (
+            select(DecisionRecord, Market)
+            .join(Market, DecisionRecord.market_id == Market.id)
+            .order_by(DecisionRecord.timestamp_decision.desc(), DecisionRecord.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        if market_ticker is not None:
+            stmt = stmt.where(Market.external_ticker == market_ticker)
+        if resolution_status is not None:
+            stmt = stmt.where(DecisionRecord.resolution_status == resolution_status)
+        if since is not None:
+            stmt = stmt.where(DecisionRecord.timestamp_decision >= since)
+        if until is not None:
+            stmt = stmt.where(DecisionRecord.timestamp_decision <= until)
+
+        result = await self._session.execute(stmt)
+        return [(record, market) for record, market in result.all()]
+
+    async def list_resolved_with_probability(self, limit: int = 5000) -> list[DecisionRecord]:
+        """Registros resueltos con una probabilidad estimada real (fase 7,
+        `EvaluationMetricsService`) — hoy siempre vacío porque
+        `NoChampionModel` nunca produce una probabilidad, pero el camino ya
+        existe para cuando la fase 8 introduzca un modelo real."""
+
+        result = await self._session.execute(
+            select(DecisionRecord)
+            .where(
+                DecisionRecord.resolved.is_(True),
+                DecisionRecord.probability_estimated.is_not(None),
+            )
+            .order_by(DecisionRecord.timestamp_decision.desc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())

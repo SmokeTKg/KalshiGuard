@@ -33,4 +33,42 @@ export const TEXTOS = {
   tituloRiesgoPrefijo: "Riesgo",
   tituloCalidadPrefijo: "Calidad de datos",
   verPorQue: "Ver por qué",
+
+  // Navegación
+  navInicio: "Inicio",
+  navHistorial: "Historial",
+
+  // Página de historial (sección 38)
+  tituloHistorial: "Historial de decisiones",
+  columnaFecha: "Fecha",
+  columnaMercado: "Mercado",
+  columnaDecision: "Decisión",
+  columnaProbabilidadEstimada: "Probabilidad estimada",
+  columnaProbabilidadMercado: "Probabilidad del mercado",
+  columnaResultadoOficial: "Resultado oficial",
+  columnaEstado: "Estado",
+  columnaModelo: "Modelo",
+  filtroEstadoEtiqueta: "Estado",
+  filtroEstadoTodos: "Todos",
+  filtroEstadoPendiente: "Pendiente",
+  filtroEstadoAcertada: "Acertada",
+  filtroEstadoIncorrecta: "Incorrecta",
+  filtroEstadoAbstencion: "Abstención",
+  filtroDesdeEtiqueta: "Desde",
+  filtroHastaEtiqueta: "Hasta",
+  filtroMercadoEtiqueta: "Mercado (ID)",
+  sinResultadoOficial: "Sin resultado todavía",
+  sinRegistrosHistorial: "No hay decisiones que coincidan con estos filtros.",
+  cargandoHistorial: "Cargando historial…",
+  cargarMas: "Cargar más",
+
+  // Métricas de evaluación (sección 14.13 y 38)
+  tituloMetricas: "Métricas de evaluación",
+  tamanoMuestraEtiqueta: "Tamaño de muestra",
+  precisionSenalesEtiqueta: "Precisión de señales",
+  tasaAbstencionEtiqueta: "Tasa de abstención",
+  coberturaEtiqueta: "Cobertura",
+  sinDatosSuficientes: "Sin datos suficientes todavía",
+  avisoMetricas:
+    "Estas métricas se muestran siempre junto con el tamaño de muestra que las respalda. Con pocas observaciones no son representativas.",
 } as const;

@@ -2,7 +2,7 @@
 
 > Análisis de solo lectura de mercados de Bitcoin en Kalshi. No ejecuta operaciones.
 
-**Estado actual: Fase 6 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
+**Estado actual: Fase 7 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
 
 ## 1. Qué hace KalshiGuard
 
@@ -64,18 +64,18 @@ make test-frontend
 make audit-read-only # pruebas específicas de solo-lectura
 ```
 
-Estado actual: 262 pruebas de backend y 6 de frontend, todas en verde.
+Estado actual: 288 pruebas de backend y 11 de frontend, todas en verde.
 
 ## 8. Cómo ejecutar ingesta / entrenar / resolver resultados
 
-La ingesta y la decisión ya funcionan y arrancan automáticamente junto con el backend (`ENABLE_BACKGROUND_JOBS=true` por defecto): además de las cuatro tareas de ingesta (mercados, cotizaciones de Kalshi, ticks y libro de Binance), una quinta tarea (`decision_cycle`) calcula y persiste una decisión por cada mercado abierto y compatible. Para desactivarla:
+La ingesta, la decisión y la resolución de resultados ya funcionan y arrancan automáticamente junto con el backend (`ENABLE_BACKGROUND_JOBS=true` por defecto): además de las tareas de ingesta (mercados, cotizaciones de Kalshi, ticks y libro de Binance) y `decision_cycle`, una sexta tarea (`outcome_resolution`) busca el resultado oficial de Kalshi para mercados ya cerrados y lo adjunta a las decisiones correspondientes. Para desactivarlas todas:
 
 ```bash
 # En .env
 ENABLE_BACKGROUND_JOBS=false
 ```
 
-Entrenar modelos y resolver resultados: todavía no implementado (fases 7 y 8) — sin un modelo entrenado, toda decisión con datos suficientes se queda honestamente en `VALIDACIÓN EN CURSO`. Este README se actualizará cuando existan esos comandos.
+Entrenar modelos: todavía no implementado (fase 8) — sin un modelo entrenado, toda decisión con datos suficientes se queda honestamente en `VALIDACIÓN EN CURSO`, y las métricas de calibración en el historial se quedan en `None` hasta entonces. Este README se actualizará cuando exista ese comando.
 
 ## 9. Cómo interpretar los estados
 
@@ -96,7 +96,7 @@ Esto ejecuta `backend/tests/test_read_only_guard.py`, que:
 
 - Kalshi no expone el libro de órdenes completo ni WebSocket sin autenticación; KalshiGuard usa solo el mejor bid/ask público. Ver `docs/LIMITACIONES.md`.
 - El libro de órdenes de Binance se resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS` en vez de mantener una conexión WebSocket continua dentro del proceso (el cliente WebSocket existe y está probado, ver `docs/ARQUITECTURA.md`).
-- No hay modelo entrenado; la pantalla de decisión ya funciona pero siempre muestra `VALIDACIÓN EN CURSO` (nunca `SUBE`/`BAJA`) hasta que exista un modelo campeón real (fase 8).
+- No hay modelo entrenado; la pantalla de decisión ya funciona pero siempre muestra `VALIDACIÓN EN CURSO` (nunca `SUBE`/`BAJA`) hasta que exista un modelo campeón real (fase 8). Por la misma razón, las métricas de calibración del historial (Brier, pérdida logarítmica, error de calibración) siempre son `None` sobre datos reales por ahora.
 - Docker no se ha probado en este entorno.
 - Algunos documentos listados en la especificación original (`docs/CALIBRACION.md`, `docs/DERIVA.md`, etc.) todavía no existen porque documentarían funcionalidad que aún no se construyó (fases 8-9). Se crearán en la fase correspondiente para que la documentación siempre describa código real.
 

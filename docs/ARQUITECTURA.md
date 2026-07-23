@@ -1,4 +1,4 @@
-# Arquitectura (estado al final de la fase 6)
+# Arquitectura (estado al final de la fase 7)
 
 Este documento describe únicamente lo que existe en el código hoy. Se ampliará al final de cada fase; no anticipa componentes que todavía no se han escrito.
 
@@ -83,9 +83,18 @@ frontend (React + TS + Vite)  --GET-->  backend (FastAPI)  --GET-->  [Kalshi, Bi
 - **Bug real de severidad alta, encontrado solo por verificación en vivo contra producción** (los datos sintéticos de las pruebas usan el mismo timestamp para "proveedor" y "recibido", así que nunca lo habrían revelado): `DecisionOrchestrator` medía la frescura de Kalshi con `provider_timestamp` (el `updated_time` de Kalshi — cuándo cambió el **precio**) en vez de `received_timestamp` (cuándo lo obtuvimos nosotros). Como la mayoría de los mercados de rango de BTC no reprecian cada 30 segundos, esto marcaba `STALE_DATA` de forma permanente en casi todos los mercados sanos, forzando el 100 % de las decisiones a `FALTAN DATOS` sin importar cuántos ciclos de ingesta pasaran. Corregido usando `received_timestamp`; verificado en vivo que tras la corrección aparecen los resultados `VALIDACIÓN EN CURSO` esperados. Ver `docs/PLAN_DE_IMPLEMENTACION.md`, registro de la fase 6.
 - **Segundo bug real, misma verificación**: `/system/status` seguía siendo el stub de la fase 1 (siempre `False`/`False`/`False`). Corregido conectándolo a `MarketSnapshotRepository.latest_received_timestamp()` y `BinanceRepository.latest_tick()` reales.
 
+## Resolución y evaluación (`backend/app/services/outcome_resolver.py`, `evaluation_metrics_service.py`, `domain/outcome_classification.py`, fase 7)
+
+- `OutcomeResolver`: busca mercados con `close_time` pasado que aún tienen `DecisionRecord` sin resolver (`MarketRepository.list_closed_with_unresolved_decisions`, filtrado por `close_time`, deliberadamente **no** por `Market.status` — ver la nota de diseño en `docs/PLAN_DE_IMPLEMENTACION.md`, registro de la fase 7: `MarketDiscoveryService` solo descubre mercados `status="open"`, así que `Market.status` nunca transiciona a `CLOSED`/`RESOLVED` para un mercado ya guardado). Consulta únicamente `KalshiClient.get_market` — nunca Binance (prohibido explícitamente por la sección 31) — y solo acepta un resultado cuando `status == "finalized"` y `result` es `"yes"`/`"no"`.
+- `classify_resolution` (función pura): deriva `PENDING`/`HIT`/`MISS`/`ABSTENTION` comparando `favored_side` (SÍ/NO) contra `official_outcome` (SÍ/NO) — nunca `direction`, porque Kalshi liquida en esos términos. Persistido en `decision_records.resolution_status` (migración `703bdfe23178`) con valor por defecto `PENDING`, para que filtrar por estado sea un `WHERE` indexado.
+- `EvaluationMetricsService`: tamaño de muestra, aciertos/incorrectas/abstenciones, precisión de señales, tasa de abstención y cobertura — todos calculables hoy. Brier score, pérdida logarítmica y error de calibración están implementados y probados con datos sintéticos, pero devuelven `None` sobre datos reales hasta que exista un modelo real (fase 8): `NoChampionModel` nunca produce una `probability_estimated`.
+- `GET /decisions/history` (ampliado) y `GET /decisions/metrics` (nuevo): historial entre todos los mercados con filtros (mercado, estado, fecha) y paginación; métricas siempre acompañadas de su tamaño de muestra.
+- Nueva tarea periódica `outcome_resolution` (`OUTCOME_RESOLUTION_SECONDS`).
+- Frontend: `PaginaHistorial.tsx` — tabla filtrable con divulgación neutral (sin celebrar aciertos ni esconder errores, sección 38), navegación simple "Inicio"/"Historial" sin librería de enrutado.
+
 ## Lo que deliberadamente no existe todavía
 
-- Resolución de mercados cerrados, evaluación de calibración y modelos entrenados (fases 7 y 8): `NoChampionModel` sigue siendo la única implementación de `ChampionModelPort`.
+- Cualquier modelo entrenado real (fase 8): `NoChampionModel` sigue siendo la única implementación de `ChampionModelPort`, así que toda métrica de calibración seguirá siendo `None` hasta entonces.
 - Deriva, reentrenamiento controlado y rollback (fase 9).
 - Variables de flujo de Binance (sección 16.4: requieren el stream de operaciones agregadas, no implementado) y profundidad multinivel de Kalshi (limitación de autenticación, ver `docs/LIMITACIONES.md`).
 - Retraso aparente entre proveedores y sensibilidad de Kalshi al subyacente (sección 19): requerirían una regresión de correlación cruzada entre series independientes; no se aproximaron de forma poco confiable.

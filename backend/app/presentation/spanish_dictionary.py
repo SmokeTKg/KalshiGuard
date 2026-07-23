@@ -13,6 +13,7 @@ from app.domain.enums import (
     FavoredSide,
     MarketStatus,
     OperationalOutcome,
+    ResolutionStatus,
     RiskLevel,
 )
 
@@ -83,6 +84,15 @@ QUALITY_HELP_TEXT: dict[DataQualityLevel, str] = {
     DataQualityLevel.INSUFFICIENT: "Los datos no son suficientes para confiar en una señal.",
 }
 
+RESOLUTION_STATUS_TEXT: dict[ResolutionStatus, str] = {
+    ResolutionStatus.PENDING: "PENDIENTE",
+    ResolutionStatus.HIT: "ACERTADA",
+    ResolutionStatus.MISS: "INCORRECTA",
+    ResolutionStatus.ABSTENTION: "ABSTENCIÓN",
+}
+
+NO_MODEL_TEXT = "Sin modelo entrenado (validación en curso)"
+
 DISCLAIMER = (
     "Esta herramienta ofrece análisis probabilístico. "
     "No garantiza resultados y no ejecuta operaciones."
@@ -139,3 +149,11 @@ def risk_help_text(level: RiskLevel) -> str:
 
 def quality_help_text(level: DataQualityLevel) -> str:
     return QUALITY_HELP_TEXT[level]
+
+
+def resolution_status_text(status: ResolutionStatus) -> str:
+    return RESOLUTION_STATUS_TEXT[status]
+
+
+def model_version_text(model_version: str | None) -> str:
+    return model_version if model_version is not None else NO_MODEL_TEXT

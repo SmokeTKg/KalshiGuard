@@ -92,6 +92,21 @@ class DataQualityEventType(enum.StrEnum):
     TEMPORAL_MISALIGNMENT = "TEMPORAL_MISALIGNMENT"
 
 
+class ResolutionStatus(enum.StrEnum):
+    """Estado de un `DecisionRecord` frente al resultado oficial (sección 38).
+
+    `ABSTENTION` es un tercer resultado, no un caso especial de `MISS`: cubre
+    cualquier decisión que nunca afirmó una dirección (`NO_TRADE`,
+    `MISSING_DATA`, `INCOMPATIBLE_MARKET`, `VALIDATING`), así que no puede
+    haber "acertado" ni "fallado" frente al resultado oficial.
+    """
+
+    PENDING = "PENDING"
+    HIT = "HIT"
+    MISS = "MISS"
+    ABSTENTION = "ABSTENTION"
+
+
 class ModelStatus(enum.StrEnum):
     """Estados del registro de modelos (sección 24)."""
 

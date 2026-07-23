@@ -88,4 +88,13 @@ def build_scheduler(
         coalesce=True,
         misfire_grace_time=grace(settings.decision_refresh_seconds),
     )
+    scheduler.add_job(
+        jobs.run_outcome_resolution,
+        "interval",
+        seconds=settings.outcome_resolution_seconds,
+        id="outcome_resolution",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=grace(settings.outcome_resolution_seconds),
+    )
     return scheduler

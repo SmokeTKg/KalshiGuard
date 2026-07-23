@@ -25,6 +25,7 @@ from app.repositories.binance_repository import BinanceRepository
 from app.repositories.market_repository import MarketRepository
 from app.repositories.market_snapshot_repository import MarketSnapshotRepository
 from app.services.decision_orchestrator import DecisionOrchestrator
+from app.services.outcome_resolver import OutcomeResolver
 
 logger = structlog.get_logger(__name__)
 
@@ -60,6 +61,9 @@ class IngestionJobs:
 
     async def run_decision_cycle(self) -> None:
         await self._run_job("decision_cycle", self._decision_cycle_body)
+
+    async def run_outcome_resolution(self) -> None:
+        await self._run_job("outcome_resolution", self._outcome_resolution_body)
 
     async def _run_job(self, name: str, body: JobBody) -> None:
         started = datetime.now(UTC)
@@ -127,6 +131,18 @@ class IngestionJobs:
             service = BinanceIngestionService(client, BinanceRepository(session))
             candles = await service.refresh_candles()
         return {"candles_stored": len(candles)}
+
+    async def _outcome_resolution_body(self, session: AsyncSession) -> dict[str, Any]:
+        async with KalshiClient(base_url=self._settings.kalshi_base_url) as client:
+            resolver = OutcomeResolver(session, client)
+            summary = await resolver.resolve_pending()
+        return {
+            "markets_checked": summary.markets_checked,
+            "markets_resolved": summary.markets_resolved,
+            "records_resolved": summary.records_resolved,
+            "not_final_yet": summary.not_final_yet,
+            "errors": summary.errors,
+        }
 
     async def _decision_cycle_body(self, session: AsyncSession) -> dict[str, Any]:
         """Confirma por mercado, no una sola vez al final (misma razón que

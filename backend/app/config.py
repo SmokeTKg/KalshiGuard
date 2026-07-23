@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     # Frecuencias
     market_refresh_seconds: int = Field(default=60, gt=0)
     decision_refresh_seconds: int = Field(default=15, gt=0)
+    outcome_resolution_seconds: int = Field(default=120, gt=0)
 
     # Tareas periódicas (sección 43: "Poder desactivarse por configuración").
     enable_background_jobs: bool = Field(default=True)
