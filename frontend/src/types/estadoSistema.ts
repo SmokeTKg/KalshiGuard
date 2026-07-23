@@ -3,6 +3,7 @@ export interface EstadoSistema {
   binance_conectado: boolean;
   datos_actualizados: boolean;
   modelo: string;
+  deriva: string;
   ultima_actualizacion: string | null;
   nota?: string;
 }

@@ -25,6 +25,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from app.domain.enums import DriftSeverity
 from app.domain.probability_metrics import brier_score, calibration_error, log_loss
 from app.ml.baselines import (
     HistoricalFrequencyBaseline,
@@ -320,12 +321,22 @@ def decide_promotion(
     candidate: TrainingResult,
     *,
     current_champion_mean_brier: float | None,
+    drift_severity: DriftSeverity = DriftSeverity.NONE,
 ) -> PromotionDecision:
     """Sección 24: un retador solo se convierte en campeón si tiene
     suficientes observaciones, mejora las métricas probabilísticas, mantiene
     calibración, es estable entre ventanas, y supera tanto al baseline de
     mercado como al campeón actual (si existe) por un margen mínimo
-    configurable. Ninguna métrica aislada basta por sí sola."""
+    configurable. Ninguna métrica aislada basta por sí sola.
+
+    Sección 25: ante deriva importante, no se promociona ningún modelo nuevo
+    — sea cual sea su métrica, evaluada sobre un sistema en un estado que ya
+    se sabe inestable."""
+
+    if drift_severity == DriftSeverity.SEVERE:
+        return PromotionDecision(
+            False, "Hay una deriva importante detectada: no se promueve ningún modelo nuevo."
+        )
 
     if candidate.dataset_size < MIN_PROMOTION_SAMPLE:
         return PromotionDecision(

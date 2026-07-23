@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from app.domain.enums import (
     DataQualityLevel,
+    DriftSeverity,
     FavoredSide,
     MarketStatus,
     OperationalOutcome,
@@ -91,6 +92,12 @@ RESOLUTION_STATUS_TEXT: dict[ResolutionStatus, str] = {
     ResolutionStatus.ABSTENTION: "ABSTENCIÓN",
 }
 
+DRIFT_SEVERITY_TEXT: dict[DriftSeverity, str] = {
+    DriftSeverity.NONE: "SIN CAMBIOS RELEVANTES",
+    DriftSeverity.MINOR: "CAMBIO LEVE DETECTADO",
+    DriftSeverity.SEVERE: "CAMBIO IMPORTANTE DETECTADO",
+}
+
 NO_MODEL_TEXT = "Sin modelo entrenado (validación en curso)"
 
 DISCLAIMER = (
@@ -153,6 +160,10 @@ def quality_help_text(level: DataQualityLevel) -> str:
 
 def resolution_status_text(status: ResolutionStatus) -> str:
     return RESOLUTION_STATUS_TEXT[status]
+
+
+def drift_severity_text(severity: DriftSeverity) -> str:
+    return DRIFT_SEVERITY_TEXT[severity]
 
 
 def model_version_text(model_version: str | None) -> str:

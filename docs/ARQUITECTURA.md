@@ -1,4 +1,4 @@
-# Arquitectura (estado al final de la fase 8)
+# Arquitectura (estado al final de la fase 9)
 
 Este documento describe únicamente lo que existe en el código hoy. Se ampliará al final de cada fase; no anticipa componentes que todavía no se han escrito.
 
@@ -102,9 +102,18 @@ frontend (React + TS + Vite)  --GET-->  backend (FastAPI)  --GET-->  [Kalshi, Bi
 - Nuevas tablas `training_runs` (sección 14.12) y `trained_models` (registro campeón/retador, sección 24) — ningún modelo se borra nunca, solo se retira.
 - `scripts/train_model.py`: CLI de entrenamiento controlado, deliberadamente fuera del planificador de tareas periódicas — cuándo reentrenar es una decisión de la fase 9.
 
+## Deriva y operación (`backend/app/services/drift_detection_service.py`, `models/drift_event.py`, `scripts/rollback_model.py`, fase 9)
+
+- `DriftDetectionService`: observa cuatro señales honestas de deriva (sección 25) — calibración reciente frente al Brier de entrenamiento del campeón, tasa de abstención reciente vs. base, calidad de datos insuficiente reciente vs. base, y frecuencia de mercados abiertos vs. un mínimo esperado. Cada comparación exige una muestra mínima en ambas ventanas antes de arriesgar una severidad — ver `docs/DERIVA_Y_OPERACION.md` para las señales que deliberadamente no se implementaron todavía.
+- Nuevo enum `DriftSeverity` y tabla `drift_events` (registro de auditoría de cada señal detectada).
+- Integrado en la cadena de decisión ya existente, sin ramas nuevas: `RiskFactors` incluye `drift_severity`; `RiskAssessmentService` mapea deriva `SEVERE` a riesgo `ALTO` (bloquea la señal, reutilizando la regla ya existente) y `MINOR` a riesgo `MEDIO`. Calculada una sola vez por ciclo de decisión, igual que el campeón vigente.
+- `decide_promotion` (fase 8) rechaza cualquier candidato ante deriva `SEVERE`. `scripts/rollback_model.py`: expone la reversión inmediata ya existente (`ModelRegistryRepository.rollback_to`, fase 8) como comando manual.
+- `GET /system/status` incluye un nuevo campo `deriva`, mostrado en el frontend.
+
 ## Lo que deliberadamente no existe todavía
 
-- Deriva, reentrenamiento controlado automático y rollback operado desde el sistema (fase 9) — el mecanismo de reversión ya existe (`ModelRegistryRepository.rollback_to`), pero nada lo dispara automáticamente todavía.
+- Distribución de variables, volatilidad, liquidez, diferenciales, dispersión entre modelos y latencia como señales de deriva formales (sección 25) — requerirían una serie histórica propia que hoy no se persiste.
+- Una política automática de "cuándo reentrenar": `scripts/train_model.py` muestra la deriva actual, pero decidir reentrenar sigue siendo una decisión humana.
 - Desglose de métricas por régimen de volatilidad y por liquidez en la validación walk-forward (sección 23): implementado por tipo de evento y por horizonte, no todavía por esos dos segmentos adicionales.
 - Variables de flujo de Binance (sección 16.4: requieren el stream de operaciones agregadas, no implementado) y profundidad multinivel de Kalshi (limitación de autenticación, ver `docs/LIMITACIONES.md`).
 - Retraso aparente entre proveedores y sensibilidad de Kalshi al subyacente (sección 19): requerirían una regresión de correlación cruzada entre series independientes; no se aproximaron de forma poco confiable.

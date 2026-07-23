@@ -21,6 +21,7 @@ export const TEXTOS = {
   kalshiConectado: "Kalshi conectado",
   binanceConectado: "Binance conectado",
   datosActualizados: "Datos actualizados",
+  estadoDeriva: "Estado del modelo frente a lo habitual",
   ultimaActualizacion: "Última actualización",
   estadoMercadoEtiqueta: "Estado",
   cierreMercadoEtiqueta: "Cierra",

@@ -64,6 +64,19 @@ class Settings(BaseSettings):
     model_directory: str = Field(default="./data/models")
     data_retention_days: int = Field(default=365, gt=0)
 
+    # Deriva (sección 25) — todas las comparaciones exigen al menos
+    # `drift_min_sample_size` observaciones en cada ventana antes de arriesgar
+    # una severidad; con menos, se reporta honestamente "sin datos
+    # suficientes" (NONE), nunca una deriva inventada.
+    drift_min_sample_size: int = Field(default=10, gt=0)
+    drift_recent_window_days: int = Field(default=3, gt=0)
+    drift_baseline_window_days: int = Field(default=30, gt=0)
+    drift_calibration_ratio_minor: float = Field(default=1.2, gt=1.0)
+    drift_calibration_ratio_severe: float = Field(default=1.5, gt=1.0)
+    drift_rate_delta_minor: float = Field(default=0.15, gt=0, lt=1.0)
+    drift_rate_delta_severe: float = Field(default=0.30, gt=0, lt=1.0)
+    drift_min_expected_open_markets: int = Field(default=20, ge=0)
+
     @field_validator("app_env")
     @classmethod
     def _validate_env(cls, value: str) -> str:
@@ -90,4 +103,10 @@ def get_settings() -> Settings:
             "MIN_SECONDS_TO_CLOSE debe ser menor que MAX_SECONDS_TO_CLOSE "
             f"(recibido {settings.min_seconds_to_close} >= {settings.max_seconds_to_close})"
         )
+    if settings.drift_calibration_ratio_minor >= settings.drift_calibration_ratio_severe:
+        raise ValueError(
+            "DRIFT_CALIBRATION_RATIO_MINOR debe ser menor que DRIFT_CALIBRATION_RATIO_SEVERE"
+        )
+    if settings.drift_rate_delta_minor >= settings.drift_rate_delta_severe:
+        raise ValueError("DRIFT_RATE_DELTA_MINOR debe ser menor que DRIFT_RATE_DELTA_SEVERE")
     return settings

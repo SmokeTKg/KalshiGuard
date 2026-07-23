@@ -1,4 +1,4 @@
-.PHONY: install dev-backend dev-frontend test test-backend test-frontend lint typecheck migrate train-model clean
+.PHONY: install dev-backend dev-frontend test test-backend test-frontend lint typecheck migrate train-model rollback-model clean
 
 install:
 	cd backend && python -m venv .venv && ./.venv/Scripts/python -m pip install -e ".[dev]"
@@ -34,6 +34,9 @@ audit-read-only:
 
 train-model:
 	cd backend && ./.venv/Scripts/python -m scripts.train_model
+
+rollback-model:
+	cd backend && ./.venv/Scripts/python -m scripts.rollback_model --list
 
 clean:
 	rm -rf backend/.venv frontend/node_modules frontend/dist backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache

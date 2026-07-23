@@ -17,15 +17,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.clients.binance_client import BinanceClient
 from app.clients.kalshi_client import KalshiClient
 from app.config import Settings
+from app.domain.enums import DriftSeverity
 from app.ingestion.binance_ingestion_service import BinanceIngestionService
 from app.ingestion.kalshi_snapshot_service import KalshiSnapshotService
 from app.ingestion.market_discovery_service import MarketDiscoveryService
 from app.ml.champion_model import load_champion_model
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.binance_repository import BinanceRepository
+from app.repositories.drift_event_repository import DriftEventRepository
 from app.repositories.market_repository import MarketRepository
 from app.repositories.market_snapshot_repository import MarketSnapshotRepository
 from app.services.decision_orchestrator import DecisionOrchestrator
+from app.services.drift_detection_service import DriftDetectionService
 from app.services.outcome_resolver import OutcomeResolver
 
 logger = structlog.get_logger(__name__)
@@ -153,10 +156,26 @@ class IngestionJobs:
         market_repository = MarketRepository(session)
         markets = await market_repository.list_open_compatible()
         model = await load_champion_model(session, model_directory=self._settings.model_directory)
-        orchestrator = DecisionOrchestrator(session, self._settings, model=model)
+        as_of = datetime.now(UTC)
+        drift = await DriftDetectionService(session, self._settings).assess(as_of)
+        drift_repo = DriftEventRepository(session)
+        for signal in drift.signals:
+            if signal.severity != DriftSeverity.NONE:
+                await drift_repo.record(
+                    detected_at=as_of,
+                    signal=signal.name,
+                    severity=signal.severity,
+                    message=signal.message,
+                    context=signal.context,
+                )
+        await session.commit()
+
+        orchestrator = DecisionOrchestrator(
+            session, self._settings, model=model, drift_severity=drift.overall_severity
+        )
         processed = 0
         for market in markets:
             await orchestrator.run_for_market(market)
             processed += 1
             await session.commit()
-        return {"markets_processed": processed}
+        return {"markets_processed": processed, "drift_severity": drift.overall_severity.value}

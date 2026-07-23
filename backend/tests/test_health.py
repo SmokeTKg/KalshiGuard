@@ -10,6 +10,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
+from app.config import Settings, get_settings
 from app.domain.entities import NormalizedMarket
 from app.domain.enums import Comparator, EventType, MarketCompatibility, MarketStatus
 from app.main import app
@@ -102,6 +103,9 @@ async def test_system_status_reports_disconnected_with_no_data(
     assert body["binance_conectado"] is False
     assert body["datos_actualizados"] is False
     assert body["ultima_actualizacion"] is None
+    # Sin ningún mercado abierto, la deriva se reporta honestamente en vez de
+    # ocultarse: cero mercados abiertos es una señal real (sección 25).
+    assert body["deriva"] == "CAMBIO IMPORTANTE DETECTADO"
 
 
 async def test_system_status_reports_connected_with_fresh_data(
@@ -191,3 +195,47 @@ async def test_system_status_reports_model_approved_once_a_champion_exists(
 
     response = await client.get("/api/v1/system/status")
     assert response.json()["modelo"] == "MODELO APROBADO"
+
+
+async def test_system_status_reports_no_drift_with_enough_open_markets(
+    client_with_session: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    client, session_factory = client_with_session
+    normalized = NormalizedMarket(
+        asset="BTC",
+        event_type=EventType.PRICE_ABOVE_THRESHOLD_AT_CLOSE,
+        comparator=Comparator.GREATER_THAN,
+        threshold=None,
+        threshold_high=None,
+        window_start=None,
+        window_end=None,
+        resolution_source="Kalshi",
+        favorable_direction_yes=None,
+        favorable_direction_no=None,
+        horizon_seconds=None,
+        compatibility=MarketCompatibility.COMPATIBLE,
+        incompatibility_reason=None,
+        interpretation_confidence=1.0,
+    )
+    async with session_factory() as session:
+        await MarketRepository(session).upsert(
+            external_ticker="KXBTC-STATUS-TEST",
+            series_ticker="KXBTC",
+            title="t",
+            subtitle="s",
+            rules_text="r",
+            status=MarketStatus.OPEN,
+            normalized=normalized,
+        )
+        await session.commit()
+
+    async def override_settings() -> Settings:
+        return Settings(_env_file=None, drift_min_expected_open_markets=1)  # type: ignore[call-arg]
+
+    app.dependency_overrides[get_settings] = override_settings
+    try:
+        response = await client.get("/api/v1/system/status")
+    finally:
+        del app.dependency_overrides[get_settings]
+
+    assert response.json()["deriva"] == "SIN CAMBIOS RELEVANTES"

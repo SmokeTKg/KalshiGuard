@@ -21,6 +21,7 @@ from app.clients.binance_orderbook import OrderBookSyncState
 from app.config import Settings
 from app.domain.direction_translation import compute_favorable_directions
 from app.domain.entities import NormalizedMarket
+from app.domain.enums import DriftSeverity
 from app.features.feature_vector_builder import FeatureVectorInputs, build_feature_vector
 from app.features.kalshi_features import compute_time_remaining_seconds
 from app.features.price_series import candles_to_price_points, ticks_to_price_points
@@ -91,10 +92,12 @@ class DecisionOrchestrator:
         settings: Settings,
         model: ChampionModelPort | None = None,
         symbol: str = DEFAULT_SYMBOL,
+        drift_severity: DriftSeverity = DriftSeverity.NONE,
     ) -> None:
         self._session = session
         self._settings = settings
         self._symbol = symbol
+        self._drift_severity = drift_severity
         self._market_snapshot_repo = MarketSnapshotRepository(session)
         self._binance_repo = BinanceRepository(session)
         self._decision_repo = DecisionRecordRepository(session)
@@ -170,6 +173,7 @@ class DecisionOrchestrator:
                 model_market_disagreement=_decimal_or_none(
                     feature_vector.values.get("model_market_disagreement")
                 ),
+                drift_severity=self._drift_severity,
             )
         )
 

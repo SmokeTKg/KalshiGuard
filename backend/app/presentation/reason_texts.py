@@ -37,6 +37,8 @@ REASON_TEXT: dict[str, str] = {
     "SUFFICIENT_EDGE_NO": (
         "La probabilidad estimada supera claramente la probabilidad actual del mercado."
     ),
+    "DRIFT_DETECTED": "Se detectó un cambio importante en el comportamiento reciente del sistema.",
+    "MINOR_DRIFT_DETECTED": "Se detectó un cambio leve en el comportamiento reciente del sistema.",
 }
 
 MAX_REASONS_SHOWN = 3

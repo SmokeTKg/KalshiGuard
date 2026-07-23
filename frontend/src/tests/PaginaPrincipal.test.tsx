@@ -11,6 +11,7 @@ const ESTADO_SISTEMA = {
   binance_conectado: false,
   datos_actualizados: false,
   modelo: "VALIDACIÓN EN CURSO",
+  deriva: "SIN CAMBIOS RELEVANTES",
   ultima_actualizacion: null,
 };
 
@@ -92,6 +93,12 @@ describe("PaginaPrincipal", () => {
     stubFetch(SIN_MERCADOS);
     renderConCliente();
     await screen.findByText(TEXTOS.avisoRiesgo);
+  });
+
+  it("muestra el estado de deriva del sistema", async () => {
+    stubFetch(SIN_MERCADOS);
+    renderConCliente();
+    await screen.findByText(`${TEXTOS.estadoDeriva}: SIN CAMBIOS RELEVANTES`);
   });
 
   it("muestra la decisión completa cuando el backend la entrega", async () => {

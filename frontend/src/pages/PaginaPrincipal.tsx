@@ -133,6 +133,11 @@ export function PaginaPrincipal() {
           <li>
             {TEXTOS.datosActualizados}: {estado?.datos_actualizados ? "Sí" : "No"}
           </li>
+          {estado?.deriva && (
+            <li>
+              {TEXTOS.estadoDeriva}: {estado.deriva}
+            </li>
+          )}
         </ul>
       </section>
 

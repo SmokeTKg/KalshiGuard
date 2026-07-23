@@ -26,6 +26,7 @@ import joblib
 from app.clients.binance_client import BinanceClient
 from app.clients.kalshi_client import KalshiClient
 from app.config import get_settings
+from app.domain.enums import DriftSeverity
 from app.ml.dataset import DatasetBuilder, TrainingExample
 from app.ml.training_service import (
     AlgorithmName,
@@ -36,6 +37,7 @@ from app.ml.training_service import (
 from app.models.base import get_session_factory
 from app.repositories.model_registry_repository import ModelRegistryRepository
 from app.repositories.training_run_repository import TrainingRunRepository
+from app.services.drift_detection_service import DriftDetectionService
 
 ALGORITHMS: tuple[AlgorithmName, ...] = (
     "logistic_regression_calibrated",
@@ -96,6 +98,7 @@ async def _run_one_algorithm(
     examples: list[TrainingExample],
     args: argparse.Namespace,
     current_champion_mean_brier: float | None,
+    drift_severity: DriftSeverity,
 ) -> tuple[TrainingResult | None, str]:
     result = train_and_evaluate(
         examples,
@@ -107,7 +110,11 @@ async def _run_one_algorithm(
     if result is None:
         return None, "No hay suficientes ejemplos para un solo pliegue walk-forward completo."
 
-    decision = decide_promotion(result, current_champion_mean_brier=current_champion_mean_brier)
+    decision = decide_promotion(
+        result,
+        current_champion_mean_brier=current_champion_mean_brier,
+        drift_severity=drift_severity,
+    )
     return result, decision.reason if not decision.approved else decision.reason
 
 
@@ -137,6 +144,14 @@ async def main() -> None:
             else None
         )
 
+        drift = await DriftDetectionService(session, settings).assess(started_at)
+        print(f"\nDeriva actual: {drift.overall_severity.value}")
+        for signal in drift.signals:
+            if signal.severity != DriftSeverity.NONE:
+                print(f"  - {signal.name}: {signal.severity.value} — {signal.message}")
+        if drift.overall_severity == DriftSeverity.SEVERE:
+            print("  Hay una deriva importante: no se promoverá ningún modelo en esta ejecución.")
+
         best_candidate: tuple[AlgorithmName, TrainingResult] | None = None
         for algorithm in ALGORITHMS:
             print(f"\n=== Entrenando {algorithm} ===")
@@ -158,7 +173,7 @@ async def main() -> None:
             )
 
             result, reason = await _run_one_algorithm(
-                algorithm, examples, args, current_champion_brier
+                algorithm, examples, args, current_champion_brier, drift.overall_severity
             )
 
             if result is None:
@@ -191,7 +206,11 @@ async def main() -> None:
                 metrics=metrics_summary,
             )
 
-            decision = decide_promotion(result, current_champion_mean_brier=current_champion_brier)
+            decision = decide_promotion(
+                result,
+                current_champion_mean_brier=current_champion_brier,
+                drift_severity=drift.overall_severity,
+            )
             if not decision.approved:
                 continue
 
@@ -235,7 +254,9 @@ async def main() -> None:
         promoted = await registry.promote_to_champion(
             candidate_model,
             reason=decide_promotion(
-                result, current_champion_mean_brier=current_champion_brier
+                result,
+                current_champion_mean_brier=current_champion_brier,
+                drift_severity=drift.overall_severity,
             ).reason,
             promoted_at=trained_at,
         )

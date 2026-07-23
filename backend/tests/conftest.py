@@ -15,6 +15,7 @@ from app.models import (
     candle,  # noqa: F401
     data_quality_event,  # noqa: F401
     decision_record,  # noqa: F401
+    drift_event,  # noqa: F401
     feature_vector,  # noqa: F401
     market,  # noqa: F401
     market_snapshot,  # noqa: F401

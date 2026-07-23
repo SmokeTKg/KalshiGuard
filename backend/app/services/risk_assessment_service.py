@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from app.config import Settings
-from app.domain.enums import DataQualityLevel, MarketCompatibility, RiskLevel
+from app.domain.enums import DataQualityLevel, DriftSeverity, MarketCompatibility, RiskLevel
 
 _HIGH_VOLATILITY_REGIME_RATIO = Decimal("2")
 _HIGH_MODEL_MARKET_DISAGREEMENT = Decimal("0.15")
@@ -26,6 +26,7 @@ class RiskFactors:
     volatility_regime: Decimal | None = None
     uncertainty: Decimal | None = None
     model_market_disagreement: Decimal | None = None
+    drift_severity: DriftSeverity = DriftSeverity.NONE
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,12 @@ class RiskAssessmentService:
 
         if factors.data_quality == DataQualityLevel.INSUFFICIENT:
             return RiskAssessment(RiskLevel.HIGH, ("INSUFFICIENT_DATA_QUALITY",))
+
+        if factors.drift_severity == DriftSeverity.SEVERE:
+            # Sección 25: "bloquea señales si el riesgo es alto" ante deriva
+            # importante — reutiliza la regla ya existente de que un riesgo
+            # ALTO siempre termina en NO OPERAR (DecisionEngine).
+            return RiskAssessment(RiskLevel.HIGH, ("DRIFT_DETECTED",))
 
         if (
             factors.time_remaining_seconds is not None
@@ -78,6 +85,9 @@ class RiskAssessmentService:
             and factors.model_market_disagreement > _HIGH_MODEL_MARKET_DISAGREEMENT
         ):
             medium_reasons.append("MODEL_MARKET_DISAGREEMENT")
+
+        if factors.drift_severity == DriftSeverity.MINOR:
+            medium_reasons.append("MINOR_DRIFT_DETECTED")
 
         if medium_reasons:
             return RiskAssessment(RiskLevel.MEDIUM, tuple(medium_reasons))

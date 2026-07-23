@@ -2,7 +2,7 @@
 
 > Análisis de solo lectura de mercados de Bitcoin en Kalshi. No ejecuta operaciones.
 
-**Estado actual: Fase 8 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
+**Estado actual: Fase 9 de 10 completada.** Este README describe lo que existe hoy y se actualizará al final de cada fase. El plan completo está en [`docs/PLAN_DE_IMPLEMENTACION.md`](docs/PLAN_DE_IMPLEMENTACION.md).
 
 ## 1. Qué hace KalshiGuard
 
@@ -64,7 +64,7 @@ make test-frontend
 make audit-read-only # pruebas específicas de solo-lectura
 ```
 
-Estado actual: 330 pruebas de backend y 11 de frontend, todas en verde.
+Estado actual: 345 pruebas de backend y 12 de frontend, todas en verde.
 
 ## 8. Cómo ejecutar ingesta / entrenar / resolver resultados
 
@@ -83,7 +83,14 @@ make train-model
 cd backend && ./.venv/Scripts/python -m scripts.train_model --lookback-hours 96 --limit-markets 2500
 ```
 
-Construye un conjunto de datos real a partir de mercados de KXBTC ya liquidados, entrena y evalúa una regresión logística calibrada y un `HistGradientBoostingClassifier` retador mediante validación walk-forward, y solo promueve un nuevo campeón si supera los criterios de la sección 24 (ver `docs/VALIDACION_MODELOS.md`). Sin un campeón promovido todavía, toda decisión con datos suficientes se queda honestamente en `VALIDACIÓN EN CURSO`.
+Construye un conjunto de datos real a partir de mercados de KXBTC ya liquidados, entrena y evalúa una regresión logística calibrada y un `HistGradientBoostingClassifier` retador mediante validación walk-forward, y solo promueve un nuevo campeón si supera los criterios de la sección 24 (ver `docs/VALIDACION_MODELOS.md`) **y no hay una deriva importante detectada** (fase 9, `docs/DERIVA_Y_OPERACION.md`). Sin un campeón promovido todavía, toda decisión con datos suficientes se queda honestamente en `VALIDACIÓN EN CURSO`.
+
+Revertir el campeón vigente a una versión anterior ya registrada (fase 9, manual — nunca automático):
+
+```bash
+make rollback-model  # lista el historial de modelos
+cd backend && ./.venv/Scripts/python -m scripts.rollback_model --to <version>
+```
 
 ## 9. Cómo interpretar los estados
 
@@ -106,8 +113,9 @@ Esto ejecuta `backend/tests/test_read_only_guard.py`, que:
 - El libro de órdenes de Binance se resincroniza por REST cada `BINANCE_ORDERBOOK_REFRESH_SECONDS` en vez de mantener una conexión WebSocket continua dentro del proceso (el cliente WebSocket existe y está probado, ver `docs/ARQUITECTURA.md`).
 - El registro de modelos ya existe (fase 8) pero la promoción a campeón depende de que un candidato supere los criterios de la sección 24 frente a datos reales; hasta que eso ocurra, la pantalla de decisión sigue mostrando honestamente `VALIDACIÓN EN CURSO` (nunca `SUBE`/`BAJA`), y las métricas de calibración del historial (Brier, pérdida logarítmica, error de calibración) siguen siendo `None` sobre datos reales.
 - El conjunto de entrenamiento no puede reconstruir variables derivadas de un libro de órdenes (Kalshi ni Binance exponen su historial por API pública) — el modelo entrenado usa un subconjunto documentado de variables (`docs/VALIDACION_MODELOS.md`), no el vector completo que usa una decisión en vivo.
+- La detección de deriva (fase 9) observa cuatro de las once señales de la sección 25 (calibración, tasa de abstención, calidad de datos, frecuencia de mercados); distribución de variables, volatilidad, liquidez, diferenciales, dispersión entre modelos y latencia no se implementan todavía como señales formales — ver `docs/DERIVA_Y_OPERACION.md`.
 - Docker no se ha probado en este entorno.
-- Algunos documentos listados en la especificación original (`docs/CALIBRACION.md`, `docs/DERIVA.md`, etc.) todavía no existen porque documentarían funcionalidad que aún no se construyó (fases 8-9). Se crearán en la fase correspondiente para que la documentación siempre describa código real.
+- Algunos documentos listados en la especificación original (`docs/CALIBRACION.md`, etc.) todavía no existen porque documentarían funcionalidad que aún no se construyó (fase 10). Se crearán en la fase correspondiente para que la documentación siempre describa código real.
 
 ## 12. Solución de problemas
 

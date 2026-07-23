@@ -1,5 +1,14 @@
 # Changelog
 
+## Fase 9 — Deriva y operación
+
+- `DriftDetectionService`: observa calibración reciente frente al Brier de entrenamiento del campeón, tasa de abstención reciente vs. base, calidad de datos insuficiente reciente vs. base, y frecuencia de mercados abiertos vs. un mínimo esperado — con muestra mínima exigida en cada comparación antes de arriesgar una severidad.
+- Integrado en la cadena de decisión ya existente sin ramas nuevas: deriva `SEVERE` eleva el riesgo a `ALTO` (bloquea la señal, reutilizando la regla ya existente) y `MINOR` a `MEDIO`; `decide_promotion` rechaza cualquier candidato ante deriva severa.
+- Nueva tabla `drift_events` (auditoría de cada señal detectada) y nuevo campo `deriva` en `GET /system/status`, mostrado en el frontend.
+- Nuevo CLI `scripts/rollback_model.py`: expone la reversión inmediata ya existente (fase 8) como comando manual, deliberadamente no automático.
+- Verificado en vivo contra producción: al arrancar con 0 mercados, la deriva marcó honestamente "cambio importante"; tras el primer ciclo de descubrimiento, volvió a "sin cambios relevantes" — sin ningún error en la cadena de decisión.
+- 15 pruebas nuevas de backend (345 en total), 1 nueva de frontend (12 en total). Nuevo documento `docs/DERIVA_Y_OPERACION.md`.
+
 ## Fase 8 — Modelos (walk-forward, calibración, campeón/retador)
 
 - `DatasetBuilder`: reconstruye ejemplos de entrenamiento reales a partir de mercados de KXBTC ya liquidados + velas históricas de Kalshi y Binance, sin tocar la base de datos operativa — reutiliza el mismo intérprete de mercados y el mismo `build_feature_vector` que el sistema en vivo.

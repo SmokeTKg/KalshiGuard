@@ -10,10 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.models.base import get_session
+from app.presentation.spanish_dictionary import drift_severity_text
 from app.repositories.binance_repository import BinanceRepository
 from app.repositories.market_snapshot_repository import MarketSnapshotRepository
 from app.repositories.model_registry_repository import ModelRegistryRepository
 from app.services.decision_orchestrator import DEFAULT_SYMBOL
+from app.services.drift_detection_service import DriftDetectionService
 
 _MODEL_VALIDATING_TEXT = "VALIDACIÓN EN CURSO"
 
@@ -73,11 +75,14 @@ async def system_status(
     marcas = [marca for marca in (latest_kalshi, latest_binance) if marca is not None]
     ultima_actualizacion = max(marcas) if marcas else None
 
+    drift = await DriftDetectionService(session, settings).assess(now)
+
     return {
         "kalshi_conectado": kalshi_conectado,
         "binance_conectado": binance_conectado,
         "datos_actualizados": kalshi_conectado and binance_conectado,
         "modelo": await _model_status_text(session),
+        "deriva": drift_severity_text(drift.overall_severity),
         "ultima_actualizacion": ultima_actualizacion.isoformat() if ultima_actualizacion else None,
     }
 

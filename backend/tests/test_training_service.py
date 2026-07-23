@@ -3,7 +3,7 @@ from __future__ import annotations
 import random
 from datetime import UTC, datetime, timedelta
 
-from app.domain.enums import EventType
+from app.domain.enums import DriftSeverity, EventType
 from app.ml.dataset import TrainingExample
 from app.ml.feature_keys import TRAINABLE_FEATURE_KEYS
 from app.ml.training_service import PromotionDecision, decide_promotion, train_and_evaluate
@@ -151,3 +151,36 @@ def test_decide_promotion_rejects_when_champion_already_better() -> None:
     )
     assert decision.approved is False
     assert "no mejora al campeón" in decision.reason.lower()
+
+
+def test_decide_promotion_rejects_during_severe_drift_regardless_of_metrics() -> None:
+    examples = _synthetic_examples(300)
+    result = train_and_evaluate(
+        examples,
+        algorithm="logistic_regression_calibrated",
+        train_size=150,
+        calibration_size=50,
+        evaluation_size=50,
+    )
+    assert result is not None
+    decision = decide_promotion(
+        result, current_champion_mean_brier=None, drift_severity=DriftSeverity.SEVERE
+    )
+    assert decision.approved is False
+    assert "deriva" in decision.reason.lower()
+
+
+def test_decide_promotion_allows_promotion_with_no_or_minor_drift() -> None:
+    examples = _synthetic_examples(300)
+    result = train_and_evaluate(
+        examples,
+        algorithm="logistic_regression_calibrated",
+        train_size=150,
+        calibration_size=50,
+        evaluation_size=50,
+    )
+    assert result is not None
+    decision = decide_promotion(
+        result, current_champion_mean_brier=None, drift_severity=DriftSeverity.MINOR
+    )
+    assert decision.approved is True

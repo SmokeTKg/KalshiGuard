@@ -39,6 +39,7 @@ from app.repositories.decision_record_repository import DecisionRecordRepository
 from app.repositories.market_repository import MarketRepository
 from app.services.decision_engine import Decision
 from app.services.decision_orchestrator import DecisionOrchestrator
+from app.services.drift_detection_service import DriftDetectionService
 from app.services.evaluation_metrics_service import EvaluationMetricsService
 
 router = APIRouter(tags=["decisiones"])
@@ -74,7 +75,10 @@ async def get_latest_decision(
     now = datetime.now(UTC)
     if record is None:
         model = await load_champion_model(session, model_directory=settings.model_directory)
-        orchestrator = DecisionOrchestrator(session, settings, model=model)
+        drift = await DriftDetectionService(session, settings).assess(now)
+        orchestrator = DecisionOrchestrator(
+            session, settings, model=model, drift_severity=drift.overall_severity
+        )
         result = await orchestrator.run_for_market(market, as_of=now)
         await session.commit()
         record = result.record

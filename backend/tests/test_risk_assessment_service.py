@@ -3,7 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from app.config import Settings
-from app.domain.enums import DataQualityLevel, MarketCompatibility, RiskLevel
+from app.domain.enums import DataQualityLevel, DriftSeverity, MarketCompatibility, RiskLevel
 from app.services.risk_assessment_service import RiskAssessmentService, RiskFactors
 
 
@@ -89,3 +89,23 @@ def test_high_risk_takes_priority_over_medium_conditions() -> None:
         _factors(time_remaining_seconds=60, data_quality=DataQualityLevel.ACCEPTABLE)
     )
     assert result.level == RiskLevel.HIGH
+
+
+def test_severe_drift_is_high_risk() -> None:
+    service = RiskAssessmentService(_settings())
+    result = service.assess(_factors(drift_severity=DriftSeverity.SEVERE))
+    assert result.level == RiskLevel.HIGH
+    assert "DRIFT_DETECTED" in result.reasons
+
+
+def test_minor_drift_is_medium_risk() -> None:
+    service = RiskAssessmentService(_settings())
+    result = service.assess(_factors(drift_severity=DriftSeverity.MINOR))
+    assert result.level == RiskLevel.MEDIUM
+    assert "MINOR_DRIFT_DETECTED" in result.reasons
+
+
+def test_no_drift_does_not_affect_risk() -> None:
+    service = RiskAssessmentService(_settings())
+    result = service.assess(_factors(drift_severity=DriftSeverity.NONE))
+    assert result.level == RiskLevel.LOW

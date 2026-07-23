@@ -17,6 +17,7 @@ from app.models import (  # noqa: F401  (necesarios para el registro de metadata
     candle,
     data_quality_event,
     decision_record,
+    drift_event,
     feature_vector,
     market,
     market_snapshot,

@@ -107,6 +107,16 @@ class ResolutionStatus(enum.StrEnum):
     ABSTENTION = "ABSTENTION"
 
 
+class DriftSeverity(enum.StrEnum):
+    """Severidad de una señal de deriva (sección 25). `SEVERE` bloquea
+    señales operativas (vía `RiskAssessmentService` → riesgo `ALTO`) y
+    prohíbe promover un modelo nuevo mientras persista."""
+
+    NONE = "NONE"
+    MINOR = "MINOR"
+    SEVERE = "SEVERE"
+
+
 class ModelStatus(enum.StrEnum):
     """Estados del registro de modelos (sección 24)."""
 

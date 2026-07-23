@@ -24,6 +24,11 @@ def test_translate_reasons_empty_for_no_codes() -> None:
     assert translate_reasons(()) == []
 
 
+def test_translate_reasons_covers_drift_codes() -> None:
+    result = translate_reasons(("DRIFT_DETECTED",))
+    assert result == [REASON_TEXT["DRIFT_DETECTED"]]
+
+
 def test_every_reason_text_is_a_non_empty_spanish_sentence() -> None:
     for code, text in REASON_TEXT.items():
         assert isinstance(text, str)
