@@ -42,9 +42,6 @@ export const TEXTOS = {
   datosNoDisponiblesEtiqueta: "Datos no disponibles",
   datosAtrasadosEtiqueta: "Datos atrasados",
   actualizadoEtiqueta: "Actualizado",
-  panelMercadoEtiqueta: "Resumen del mercado",
-  antiguedadEtiqueta: "Antigüedad",
-  haceInstantesEtiqueta: "hace instantes",
 
   // Datos de Kalshi (GET /kalshi/resumen)
   tituloDatosKalshi: "Datos de Kalshi",

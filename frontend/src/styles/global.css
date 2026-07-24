@@ -765,86 +765,9 @@ select:focus-visible {
   color: var(--color-warning);
 }
 
-/* --- Diseño de dos columnas: gráfica + panel del mercado --- */
-
-.market-layout {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-4);
-  /* `start`, no `stretch`: el panel lateral no debe estirarse a la altura
-     fija de la gráfica si su propio contenido (6 datos) mide menos —
-     eso es exactamente el espacio vacío que se busca eliminar. Ambos
-     quedan en un rango de altura similar por diseño (ver `.panel-stats`),
-     no porque el grid los fuerce a igualarse. */
-  align-items: start;
-}
-
-@media (min-width: 900px) {
-  .market-layout {
-    grid-template-columns: 65% 1fr;
-  }
-}
-
-.market-layout__chart,
-.market-layout__panel {
-  display: flex;
-  flex-direction: column;
-}
-
-.panel-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-5) var(--space-4);
-}
-
-.panel-stats__item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.panel-stats__label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-faint);
-}
-
-.panel-stats__label svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-}
-
-.panel-stats__value {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-
-.panel-stats__value--mono {
-  font-variant-numeric: tabular-nums;
-}
-
-.panel-stats__value--small {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.panel-stats__sub {
-  font-size: 11px;
-  color: var(--color-text-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-/* --- Datos de Kalshi (GET /kalshi/resumen) --- */
+/* --- Datos de Kalshi (GET /kalshi/resumen): cuadrícula compacta de 2/3
+   columnas dentro de su propia tarjeta de métrica, junto a Probabilidad/
+   Riesgo/Calidad — nunca una columna larga. --- */
 
 .kalshi-grid {
   display: grid;
@@ -871,6 +794,7 @@ select:focus-visible {
   position: relative;
   width: 100%;
   height: 210px;
+  margin-bottom: var(--space-5);
   border-radius: var(--radius-md);
   overflow: visible;
 }
@@ -926,6 +850,7 @@ select:focus-visible {
   justify-content: center;
   gap: var(--space-2);
   min-height: 210px;
+  margin-bottom: var(--space-5);
   background: var(--color-surface-alt);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-md);

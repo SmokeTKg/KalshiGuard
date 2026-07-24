@@ -30,22 +30,3 @@ export function formatearRestante(ms: number): string {
   const segundos = total % 60;
   return `${String(minutos).padStart(2, "0")}:${String(segundos).padStart(2, "0")}`;
 }
-
-/** Antigüedad legible de un dato real (hace cuánto se recibió), para los
- * indicadores de conexión que dependen de la recepción reciente de datos y
- * no solo de que el proceso siga encendido. */
-export function formatearAntiguedad(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  if (total < 5) {
-    return "hace instantes";
-  }
-  if (total < 60) {
-    return `hace ${total} s`;
-  }
-  const minutos = Math.floor(total / 60);
-  if (minutos < 60) {
-    return `hace ${minutos} min`;
-  }
-  const horas = Math.floor(minutos / 60);
-  return `hace ${horas} h`;
-}

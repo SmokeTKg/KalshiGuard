@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Card } from "../components/Card";
 import { EstadoBadge, estadoVisual } from "../components/EstadoBadge";
@@ -27,7 +27,7 @@ import { useEstadoSistema } from "../hooks/useEstadoSistema";
 import { useResumenBitcoin } from "../hooks/useResumenBitcoin";
 import { useResumenKalshi } from "../hooks/useResumenKalshi";
 import type { PuntoPrecio } from "../types/bitcoin";
-import { formatearAntiguedad, formatearRestante, proximaEvaluacion } from "../utils/evaluacion";
+import { formatearRestante, proximaEvaluacion } from "../utils/evaluacion";
 import { prepararSeriePrecio } from "../utils/grafico";
 
 const TONO_A_ICONO_ESTADO = {
@@ -37,10 +37,6 @@ const TONO_A_ICONO_ESTADO = {
   info: "status-item__icon--off",
   neutral: "status-item__icon--off",
 } as const;
-
-const UMBRAL_PRECIO_ATRASADO_MS = 15_000;
-
-type EstadoConexionPrecio = "en-vivo" | "atrasado" | "interrumpido" | "sin-datos";
 
 function formatearPrecio(valor: number | null): string {
   if (valor === null) {
@@ -64,8 +60,8 @@ function formatearHoraActualizacion(valor: number | string | null): string {
   return new Date(valor).toLocaleTimeString("es");
 }
 
-function formatearTiempoRestante(segundos: number | null): string {
-  if (segundos === null || segundos <= 0) {
+function formatearTiempoRestante(segundos: number | null | undefined): string {
+  if (segundos === null || segundos === undefined || segundos <= 0) {
     return TEXTOS.noDisponible;
   }
   const horas = Math.floor(segundos / 3600);
@@ -103,29 +99,21 @@ export function PaginaPrincipal() {
   const ticker = useBinanceTickerVivo();
   const [mostrarRazones, setMostrarRazones] = useState(false);
 
-  // Reloj de un segundo compartido por todos los contadores y antigüedades
-  // de esta página (cierre del mercado, próxima evaluación, edad de los
-  // datos de Binance y de Kalshi) — todos derivan de marcas de tiempo reales
-  // ya recibidas, nunca de un valor inventado.
-  const [ahora, setAhora] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setAhora(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
   const visualResultado = decision?.mercado ? estadoVisual(decision.resultado.codigo) : null;
 
   const puntosGrafico = useMemo<PuntoPrecio[]>(() => {
     const historicos = resumen?.serie_precios ?? [];
     const combinados = ticker.historialVivo.length === 0 ? historicos : [...historicos, ...ticker.historialVivo];
-    return prepararSeriePrecio(combinados, ahora.getTime());
-  }, [resumen, ticker.historialVivo, ahora]);
+    return prepararSeriePrecio(combinados, Date.now());
+  }, [resumen, ticker.historialVivo]);
 
   const ultimoPunto = puntosGrafico[puntosGrafico.length - 1] ?? null;
 
-  // El precio principal SIEMPRE coincide con el último punto real de la
-  // gráfica cuando esta tiene datos; solo se cae al último valor conocido
-  // del stream o del backend mientras la gráfica todavía no tiene ninguno.
+  // El precio y el cambio de 24h se toman del stream en vivo de Binance
+  // cuando está conectado; si todavía no abrió o se cortó, se cae de forma
+  // honesta al último valor real que ya tenía el backend (`GET /bitcoin/resumen`),
+  // nunca a un dato inventado. Cuando la gráfica ya tiene datos, el precio
+  // mostrado es siempre su último punto real, para que ambos coincidan.
   const precioActual = ultimoPunto
     ? ultimoPunto.precio
     : ticker.conectado
@@ -138,42 +126,22 @@ export function PaginaPrincipal() {
     ? new Date(ultimoPunto.tiempo).getTime()
     : ticker.conectado
       ? ticker.actualizadoEn
-      : (resumen?.actualizado_en ? new Date(resumen.actualizado_en).getTime() : null);
+      : (resumen?.actualizado_en ?? null);
 
-  const edadPrecioMs = ultimaActualizacionPrecio !== null ? ahora.getTime() - ultimaActualizacionPrecio : null;
-
-  // "En vivo" solo cuando el stream realmente está entregando datos recientes
-  // ahora mismo; si el socket sigue abierto pero dejó de llegar información
-  // (o si se cortó, o si nunca llegó a abrir), se informa explícitamente en
-  // vez de dejar la etiqueta "En vivo" con información antigua.
-  const estadoConexionPrecio: EstadoConexionPrecio = ticker.conectado
-    ? edadPrecioMs !== null && edadPrecioMs > UMBRAL_PRECIO_ATRASADO_MS
-      ? "atrasado"
-      : "en-vivo"
+  // "En vivo" solo cuando el stream realmente está entregando datos ahora
+  // mismo; si llegó a estarlo y se cortó, se informa explícitamente en vez
+  // de solo apagar en silencio la etiqueta "En vivo".
+  const estadoConexionPrecio = ticker.conectado
+    ? "conectado"
     : ticker.conectadoAlgunaVez
       ? "interrumpido"
       : precioActual !== null
-        ? "atrasado"
+        ? "respaldo"
         : "sin-datos";
 
-  const proximaFecha = estado?.evaluacion_minutos ? proximaEvaluacion(estado.evaluacion_minutos, ahora) : null;
-  const proxima = proximaFecha ? formatearRestante(proximaFecha.getTime() - ahora.getTime()) : TEXTOS.noDisponible;
-
-  // El cierre se recalcula cada segundo a partir de la marca de tiempo real
-  // del mercado (`decision.mercado.cierre`), no del valor estático que trajo
-  // la última evaluación — así sigue contando aunque falten minutos para la
-  // próxima evaluación programada.
-  const tiempoRestanteCierre = decision?.mercado?.cierre
-    ? Math.max(0, Math.floor((new Date(decision.mercado.cierre).getTime() - ahora.getTime()) / 1000))
-    : decision?.mercado?.tiempo_restante_segundos;
-
-  const edadBinanceMs = estado?.ultima_actualizacion
-    ? ahora.getTime() - new Date(estado.ultima_actualizacion).getTime()
-    : null;
-  const edadKalshiMs =
-    kalshiResumen?.disponible && kalshiResumen.actualizado_en
-      ? ahora.getTime() - new Date(kalshiResumen.actualizado_en).getTime()
-      : null;
+  const proxima = estado?.evaluacion_minutos
+    ? formatearRestante(proximaEvaluacion(estado.evaluacion_minutos, new Date()).getTime() - Date.now())
+    : TEXTOS.noDisponible;
 
   return (
     <main className="page">
@@ -259,6 +227,70 @@ export function PaginaPrincipal() {
 
               <p className="hero-card__summary">{decision.resultado.resumen}</p>
 
+              <div className="hero-stats">
+                <div className="hero-stat">
+                  <span className="hero-stat__label">
+                    <span className="hero-stat__glyph" aria-hidden="true">
+                      ₿
+                    </span>
+                    {TEXTOS.precioActualEtiqueta}
+                    {estadoConexionPrecio === "conectado" && (
+                      <span className="live-tag" title={TEXTOS.enVivoEtiqueta}>
+                        <span className="live-tag__dot" aria-hidden="true" />
+                        {TEXTOS.enVivoEtiqueta}
+                      </span>
+                    )}
+                    {estadoConexionPrecio === "interrumpido" && (
+                      <span className="live-tag live-tag--alerta" title={TEXTOS.conexionInterrumpidaEtiqueta}>
+                        {TEXTOS.conexionInterrumpidaEtiqueta}
+                      </span>
+                    )}
+                    {estadoConexionPrecio === "sin-datos" && (
+                      <span className="live-tag live-tag--alerta" title={TEXTOS.datosNoDisponiblesEtiqueta}>
+                        {TEXTOS.datosNoDisponiblesEtiqueta}
+                      </span>
+                    )}
+                  </span>
+                  <span className="hero-stat__value">{formatearPrecio(precioActual)}</span>
+                  <span className="hero-stat__sub">
+                    {TEXTOS.actualizadoEtiqueta}: {formatearHoraActualizacion(ultimaActualizacionPrecio)}
+                  </span>
+                </div>
+                <div className="hero-stat">
+                  <span className="hero-stat__label">
+                    {variacion !== null && variacion >= 0 ? <IconTrendUp /> : <IconTrendDown />}
+                    {TEXTOS.cambio24hEtiqueta}
+                  </span>
+                  <span
+                    className={`hero-stat__value ${variacion !== null ? (variacion >= 0 ? "hero-stat__value--success" : "hero-stat__value--danger") : ""}`}
+                  >
+                    {formatearVariacion(variacion)}
+                  </span>
+                </div>
+                <div className="hero-stat">
+                  <span className="hero-stat__label">
+                    <IconClock />
+                    {TEXTOS.tiempoRestanteEtiqueta}
+                  </span>
+                  <span className="hero-stat__value">
+                    {formatearTiempoRestante(decision.mercado.tiempo_restante_segundos)}
+                  </span>
+                </div>
+                <div className="hero-stat">
+                  <span className="hero-stat__label">
+                    <IconHistoryClock />
+                    {TEXTOS.proximaEvaluacion}
+                  </span>
+                  <span className="hero-stat__value hero-stat__value--mono">{proxima}</span>
+                </div>
+              </div>
+
+              <MiniChart
+                puntos={puntosGrafico}
+                cargando={resumenCargando && puntosGrafico.length === 0}
+                error={resumenError && puntosGrafico.length === 0}
+              />
+
               {decision.resultado.lado_favorecido && (
                 <p className="hero-card__favored">
                   <strong>
@@ -294,162 +326,50 @@ export function PaginaPrincipal() {
               <p className="risk-notice">{decision.aviso}</p>
             </article>
 
-            <div className="market-layout">
-              <Card
-                className="market-layout__chart"
-                eyebrow={TEXTOS.graficoPrecioTitulo}
-                ariaLabelledBy="grafico-titulo"
-              >
-                <MiniChart
-                  puntos={puntosGrafico}
-                  cargando={resumenCargando && puntosGrafico.length === 0}
-                  error={resumenError && puntosGrafico.length === 0}
-                />
-              </Card>
-
-              <Card
-                className="market-layout__panel"
-                eyebrow={TEXTOS.panelMercadoEtiqueta}
-                ariaLabelledBy="panel-mercado-titulo"
-              >
-                <div className="panel-stats">
-                  <div className="panel-stats__item">
-                    <span className="panel-stats__label">
-                      <span className="hero-stat__glyph" aria-hidden="true">
-                        ₿
-                      </span>
-                      {TEXTOS.precioActualEtiqueta}
-                      {estadoConexionPrecio === "en-vivo" && (
-                        <span className="live-tag" title={TEXTOS.enVivoEtiqueta}>
-                          <span className="live-tag__dot" aria-hidden="true" />
-                          {TEXTOS.enVivoEtiqueta}
-                        </span>
-                      )}
-                      {estadoConexionPrecio === "atrasado" && (
-                        <span className="live-tag live-tag--alerta" title={TEXTOS.datosAtrasadosEtiqueta}>
-                          {TEXTOS.datosAtrasadosEtiqueta}
-                        </span>
-                      )}
-                      {estadoConexionPrecio === "interrumpido" && (
-                        <span className="live-tag live-tag--alerta" title={TEXTOS.conexionInterrumpidaEtiqueta}>
-                          {TEXTOS.conexionInterrumpidaEtiqueta}
-                        </span>
-                      )}
-                      {estadoConexionPrecio === "sin-datos" && (
-                        <span className="live-tag live-tag--alerta" title={TEXTOS.datosNoDisponiblesEtiqueta}>
-                          {TEXTOS.datosNoDisponiblesEtiqueta}
-                        </span>
-                      )}
-                    </span>
-                    <span className="panel-stats__value">{formatearPrecio(precioActual)}</span>
-                    <p className="panel-stats__sub">
-                      {TEXTOS.actualizadoEtiqueta}: {formatearHoraActualizacion(ultimaActualizacionPrecio)}
-                      {edadPrecioMs !== null && ` (${formatearAntiguedad(edadPrecioMs)})`}
-                    </p>
-                  </div>
-
-                  <div className="panel-stats__item">
-                    <span className="panel-stats__label">
-                      {variacion !== null && variacion >= 0 ? <IconTrendUp /> : <IconTrendDown />}
-                      {TEXTOS.cambio24hEtiqueta}
-                    </span>
-                    <span
-                      className={`panel-stats__value ${variacion !== null ? (variacion >= 0 ? "hero-stat__value--success" : "hero-stat__value--danger") : ""}`}
-                    >
-                      {formatearVariacion(variacion)}
-                    </span>
-                  </div>
-
-                  <div className="panel-stats__item">
-                    <span className="panel-stats__label">
-                      <IconHistoryClock />
-                      {TEXTOS.proximaEvaluacion}
-                    </span>
-                    <span className="panel-stats__value panel-stats__value--mono">{proxima}</span>
-                  </div>
-
-                  <div className="panel-stats__item">
-                    <span className="panel-stats__label">
-                      <IconClock />
-                      {TEXTOS.tiempoRestanteEtiqueta}
-                    </span>
-                    <span className="panel-stats__value">
-                      {formatearTiempoRestante(tiempoRestanteCierre ?? null)}
-                    </span>
-                  </div>
-
-                  <div className="panel-stats__item">
-                    <span className="panel-stats__label">
-                      {estado?.binance_conectado ? <IconWifi /> : <IconWifiOff />}
-                      {TEXTOS.binanceConectado}
-                    </span>
-                    <span className="panel-stats__value panel-stats__value--small">
-                      {estado?.binance_conectado ? "Sí" : "No"}
-                      {edadBinanceMs !== null && ` · ${formatearAntiguedad(edadBinanceMs)}`}
-                    </span>
-                  </div>
-
-                  <div className="panel-stats__item">
-                    <span className="panel-stats__label">
-                      {estado?.kalshi_conectado ? <IconWifi /> : <IconWifiOff />}
-                      {TEXTOS.kalshiConectado}
-                    </span>
-                    <span className="panel-stats__value panel-stats__value--small">
-                      {estado?.kalshi_conectado ? "Sí" : "No"}
-                      {edadKalshiMs !== null && ` · ${formatearAntiguedad(edadKalshiMs)}`}
-                    </span>
-                  </div>
-                </div>
-              </Card>
-            </div>
-
             <div className="card-grid card-grid--metrics">
               <Card eyebrow={TEXTOS.tituloDatosKalshi} icon={<IconLayers />} ariaLabelledBy="kalshi-titulo">
                 {kalshiResumen?.disponible ? (
                   <div className="kalshi-grid">
                     <div className="kalshi-grid__item">
                       <span className="metric-label">{TEXTOS.kalshiPrecioYesEtiqueta}</span>
-                      <span className="panel-stats__value">{formatearPrecioKalshi(kalshiResumen.precio_yes)}</span>
+                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.precio_yes)}</span>
                     </div>
                     <div className="kalshi-grid__item">
                       <span className="metric-label">{TEXTOS.kalshiPrecioNoEtiqueta}</span>
-                      <span className="panel-stats__value">{formatearPrecioKalshi(kalshiResumen.precio_no)}</span>
+                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.precio_no)}</span>
                     </div>
                     <div className="kalshi-grid__item">
                       <span className="metric-label">{TEXTOS.kalshiMejorCompraEtiqueta}</span>
-                      <span className="panel-stats__value">
+                      <span className="hero-stat__value">
                         {formatearPrecioKalshi(kalshiResumen.mejor_compra)}
                       </span>
                     </div>
                     <div className="kalshi-grid__item">
                       <span className="metric-label">{TEXTOS.kalshiMejorVentaEtiqueta}</span>
-                      <span className="panel-stats__value">{formatearPrecioKalshi(kalshiResumen.mejor_venta)}</span>
+                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.mejor_venta)}</span>
                     </div>
                     <div className="kalshi-grid__item">
                       <span className="metric-label">{TEXTOS.kalshiDiferencialEtiqueta}</span>
-                      <span className="panel-stats__value">{formatearPrecioKalshi(kalshiResumen.diferencial)}</span>
+                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.diferencial)}</span>
                     </div>
                     <div className="kalshi-grid__item">
                       <span className="metric-label">{TEXTOS.kalshiVolumenEtiqueta}</span>
-                      <span className="panel-stats__value">{formatearNumero(kalshiResumen.volumen)}</span>
+                      <span className="hero-stat__value">{formatearNumero(kalshiResumen.volumen)}</span>
                     </div>
                     <div className="kalshi-grid__item">
                       <span className="metric-label">{TEXTOS.kalshiLiquidezEtiqueta}</span>
-                      <span className="panel-stats__value">
-                        {formatearPrecioKalshi(kalshiResumen.liquidez)}
-                      </span>
+                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.liquidez)}</span>
                     </div>
                     <div className="kalshi-grid__item">
                       <span className="metric-label">{TEXTOS.actualizadoEtiqueta}</span>
-                      <span className="panel-stats__value panel-stats__value--small">
+                      <span className="hero-stat__value hero-stat__value--mono">
                         {formatearHoraActualizacion(kalshiResumen.actualizado_en ?? null)}
-                        {edadKalshiMs !== null && ` (${formatearAntiguedad(edadKalshiMs)})`}
                       </span>
                     </div>
                     <div className="kalshi-grid__item">
                       <span className="metric-label">{TEXTOS.tiempoRestanteEtiqueta}</span>
-                      <span className="panel-stats__value">
-                        {formatearTiempoRestante(kalshiResumen.tiempo_restante_segundos ?? null)}
+                      <span className="hero-stat__value">
+                        {formatearTiempoRestante(kalshiResumen.tiempo_restante_segundos)}
                       </span>
                     </div>
                   </div>
