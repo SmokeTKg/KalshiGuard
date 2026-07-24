@@ -106,7 +106,11 @@ describe("PaginaPrincipal", () => {
     renderConCliente();
 
     await screen.findByText("SUBE");
-    expect(screen.getByText("¿Bitcoin estará por encima de $100,000?")).toBeInTheDocument();
+    // El nombre interno del mercado de Kalshi nunca debe mostrarse — en su
+    // lugar, un encabezado profesional fijo.
+    expect(screen.queryByText("¿Bitcoin estará por encima de $100,000?")).not.toBeInTheDocument();
+    expect(screen.getByText(TEXTOS.tituloAnalisisEtiqueta)).toBeInTheDocument();
+    expect(screen.getByText(TEXTOS.tituloAnalisisDescripcion)).toBeInTheDocument();
     expect(screen.getByText(/En este mercado favorece: SÍ/)).toBeInTheDocument();
     expect(screen.getByText(/Probabilidad estimada: 64 %/)).toBeInTheDocument();
     expect(screen.getByText(/Probabilidad del mercado: 55 %/)).toBeInTheDocument();

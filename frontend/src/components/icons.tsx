@@ -182,3 +182,32 @@ export function IconAlertOctagon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+export function IconX(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <line x1="6" y1="6" x2="18" y2="18" />
+      <line x1="18" y1="6" x2="6" y2="18" />
+    </svg>
+  );
+}
+
+export function IconBell(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <path d="M6 9.5a6 6 0 0 1 12 0c0 4.2 1.3 5.8 2 6.5H4c.7-.7 2-2.3 2-6.5Z" />
+      <path d="M10 19a2 2 0 0 0 4 0" />
+    </svg>
+  );
+}
+
+export function IconBellOff(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <path d="M8.2 6.2A6 6 0 0 1 18 9.5c0 3 .6 4.6 1.2 5.5" />
+      <path d="M6 9.5c0 4.2-1.3 5.8-2 6.5h11" />
+      <path d="M10 19a2 2 0 0 0 4 0" />
+      <line x1="3" y1="3" x2="21" y2="21" />
+    </svg>
+  );
+}

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Card } from "../components/Card";
 import { EstadoBadge, estadoVisual } from "../components/EstadoBadge";
@@ -21,9 +21,11 @@ import {
   IconWifiOff,
 } from "../components/icons";
 import { TEXTOS } from "../content/textos";
+import { useBinanceTickerVivo } from "../hooks/useBinanceTickerVivo";
 import { useDecisionPresentation } from "../hooks/useDecisionPresentation";
 import { useEstadoSistema } from "../hooks/useEstadoSistema";
 import { useResumenBitcoin } from "../hooks/useResumenBitcoin";
+import type { PuntoPrecio } from "../types/bitcoin";
 import { formatearRestante, proximaEvaluacion } from "../utils/evaluacion";
 
 const TONO_A_ICONO_ESTADO = {
@@ -65,10 +67,28 @@ export function PaginaPrincipal() {
   const { data: estado } = useEstadoSistema();
   const { data: decision, isLoading, isError } = useDecisionPresentation();
   const { data: resumen } = useResumenBitcoin();
+  const ticker = useBinanceTickerVivo();
   const [mostrarRazones, setMostrarRazones] = useState(false);
 
   const visualResultado = decision?.mercado ? estadoVisual(decision.resultado.codigo) : null;
-  const variacion = resumen?.variacion_24h_porcentaje ?? null;
+
+  // El precio y el cambio de 24h se toman del stream en vivo de Binance
+  // cuando está conectado; si todavía no abrió o se cortó, se cae de forma
+  // honesta al último valor real que ya tenía el backend (`GET /bitcoin/resumen`),
+  // nunca a un dato inventado.
+  const precioActual = ticker.conectado ? ticker.precio : (resumen?.precio_actual ?? ticker.precio);
+  const variacion = ticker.conectado
+    ? ticker.variacion24h
+    : (resumen?.variacion_24h_porcentaje ?? ticker.variacion24h);
+
+  const puntosGrafico = useMemo<PuntoPrecio[]>(() => {
+    const historicos = resumen?.serie_precios ?? [];
+    if (ticker.historialVivo.length === 0) {
+      return historicos;
+    }
+    return [...historicos, ...ticker.historialVivo];
+  }, [resumen, ticker.historialVivo]);
+
   const proxima = estado?.evaluacion_minutos
     ? formatearRestante(proximaEvaluacion(estado.evaluacion_minutos, new Date()).getTime() - Date.now())
     : TEXTOS.noDisponible;
@@ -130,8 +150,9 @@ export function PaginaPrincipal() {
                 </span>
               </div>
 
+              <p className="hero-card__eyebrow">{TEXTOS.tituloAnalisisEtiqueta}</p>
               <h2 id="pregunta-mercado" className="hero-card__question">
-                {decision.mercado.pregunta}
+                {TEXTOS.tituloAnalisisDescripcion}
               </h2>
 
               <div className="hero-card__decision">
@@ -163,8 +184,14 @@ export function PaginaPrincipal() {
                       ₿
                     </span>
                     {TEXTOS.precioActualEtiqueta}
+                    {ticker.conectado && (
+                      <span className="live-tag" title={TEXTOS.enVivoEtiqueta}>
+                        <span className="live-tag__dot" aria-hidden="true" />
+                        {TEXTOS.enVivoEtiqueta}
+                      </span>
+                    )}
                   </span>
-                  <span className="hero-stat__value">{formatearPrecio(resumen?.precio_actual ?? null)}</span>
+                  <span className="hero-stat__value">{formatearPrecio(precioActual)}</span>
                 </div>
                 <div className="hero-stat">
                   <span className="hero-stat__label">
@@ -195,7 +222,7 @@ export function PaginaPrincipal() {
                 </div>
               </div>
 
-              <MiniChart puntos={resumen?.serie_precios ?? []} />
+              <MiniChart puntos={puntosGrafico} />
 
               {decision.resultado.lado_favorecido && (
                 <p className="hero-card__favored">

@@ -27,13 +27,16 @@ export const TEXTOS = {
   cierreMercadoEtiqueta: "Cierra",
   favoreceEnEsteMercado: "En este mercado favorece",
 
-  // Precio de Bitcoin (GET /bitcoin/resumen)
+  // Precio de Bitcoin (GET /bitcoin/resumen + stream en vivo de Binance)
   precioActualEtiqueta: "Precio de Bitcoin",
   cambio24hEtiqueta: "Cambio 24 h",
   graficoPrecioTitulo: "Precio de Bitcoin",
   graficoSinDatosSuficientes: "Historial de precios insuficiente todavía",
   horaActualEtiqueta: "Hora actual",
   tiempoRestanteEtiqueta: "Cierra en",
+  enVivoEtiqueta: "En vivo",
+  tituloAnalisisEtiqueta: "Bitcoin (BTC/USD)",
+  tituloAnalisisDescripcion: "Análisis para la próxima resolución",
   tituloProbabilidad: "Probabilidad",
   probabilidadEstimadaEtiqueta: "Probabilidad estimada",
   probabilidadMercadoEtiqueta: "Probabilidad del mercado",
@@ -51,6 +54,16 @@ export const TEXTOS = {
   evaluacionExplicacion:
     "La señal se recalcula automáticamente cada 15 minutos, un minuto antes del cierre de cada intervalo. Entre una evaluación y la siguiente se muestra la última decisión emitida.",
 
+  // Sistema de alertas (nueva evaluación, sonido, notificaciones)
+  nuevaEvaluacionEtiqueta: "Nueva evaluación",
+  cerrarAlertaEtiqueta: "Cerrar aviso",
+  ventanaEsperadaEtiqueta: "Próxima ventana",
+  minutoEtiqueta: "minuto",
+  alertasActivadasEtiqueta: "Alertas activadas",
+  alertasSilenciadasEtiqueta: "Alertas silenciadas",
+  alertasBloqueadasEtiqueta: "Bloqueadas por el navegador",
+  activarAlertasTitulo: "Activar sonido y notificaciones",
+
   // Navegación
   navInicio: "Inicio",
   navHistorial: "Historial",
@@ -65,6 +78,10 @@ export const TEXTOS = {
   columnaResultadoOficial: "Resultado oficial",
   columnaEstado: "Estado",
   columnaModelo: "Modelo",
+  columnaCalidadDatos: "Calidad de datos",
+  columnaOperable: "Operable",
+  columnaNotificado: "Notificado",
+  noAplicaEtiqueta: "No aplica",
   filtroEstadoEtiqueta: "Estado",
   filtroEstadoTodos: "Todos",
   filtroEstadoPendiente: "Pendiente",

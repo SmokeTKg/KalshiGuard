@@ -24,7 +24,7 @@ interface EstadoVisual {
 const MAPA_ESTADO: Record<string, EstadoVisual> = {
   SUBE: { tono: "success", icono: <IconTrendUp /> },
   BAJA: { tono: "danger", icono: <IconTrendDown /> },
-  "NO OPERAR": { tono: "danger", icono: <IconBan /> },
+  "NO OPERAR": { tono: "warning", icono: <IconBan /> },
   "FALTAN DATOS": { tono: "warning", icono: <IconAlertTriangle /> },
   "MERCADO NO COMPATIBLE": { tono: "neutral", icono: <IconSlashCircle /> },
   "VALIDACIÓN EN CURSO": { tono: "info", icono: <IconFlask /> },

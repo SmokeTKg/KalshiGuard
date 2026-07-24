@@ -287,6 +287,69 @@ select:focus-visible {
   color: #08101f;
 }
 
+/* --- Control de alertas (encabezado) --- */
+
+.control-alertas {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  appearance: none;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-header-text-muted);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+@media (min-width: 640px) {
+  .control-alertas {
+    display: inline-flex;
+  }
+}
+
+.control-alertas svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.control-alertas__texto {
+  white-space: nowrap;
+}
+
+@media (max-width: 1020px) {
+  .control-alertas__texto {
+    display: none;
+  }
+}
+
+.control-alertas:hover {
+  color: var(--color-header-text);
+}
+
+.control-alertas--activo {
+  color: var(--color-success);
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+}
+
+.control-alertas--silenciado {
+  color: var(--color-header-text-muted);
+}
+
+.control-alertas--bloqueado {
+  color: var(--color-warning);
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+
 /* --- Layout general --- */
 
 .page {
@@ -535,6 +598,15 @@ select:focus-visible {
   align-items: center;
 }
 
+.hero-card__eyebrow {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-primary);
+  margin-bottom: var(--space-1);
+}
+
 .hero-card__question {
   font-size: 21px;
   font-weight: 700;
@@ -605,6 +677,41 @@ select:focus-visible {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* --- Indicador de precio en vivo (stream directo de Binance) --- */
+
+@keyframes kg-pulso {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+.live-tag__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-success);
+  animation: kg-pulso 1.4s ease-in-out infinite;
 }
 
 .hero-stat__label svg {
@@ -1032,6 +1139,121 @@ select:focus-visible {
   border: 1px solid var(--color-danger-border);
 }
 
+/* --- Aviso de evaluación nueva --- */
+
+@keyframes kg-alerta-entrada {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.alerta-evaluacion {
+  position: fixed;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(560px, calc(100vw - 32px));
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 20px 48px rgba(0, 0, 0, 0.5);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  animation: kg-alerta-entrada 0.3s ease both;
+}
+
+.alerta-evaluacion__eyebrow {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-faint);
+  margin-bottom: var(--space-3);
+}
+
+.alerta-evaluacion__cuerpo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.alerta-evaluacion__detalle {
+  flex: 1;
+  min-width: 0;
+}
+
+.alerta-evaluacion__referencia {
+  font-size: 12px;
+  color: var(--color-text-faint);
+  margin-top: var(--space-2);
+}
+
+.alerta-evaluacion__resumen {
+  font-size: 14px;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+
+.alerta-evaluacion__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+
+.alerta-evaluacion__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.alerta-evaluacion__meta-item svg {
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-faint);
+}
+
+.alerta-evaluacion__cerrar {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--color-text-faint);
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.alerta-evaluacion__cerrar:hover {
+  color: var(--color-text);
+  background: var(--color-surface-alt);
+}
+
+.alerta-evaluacion__cerrar svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 520px) {
+  .alerta-evaluacion {
+    top: 12px;
+    width: calc(100vw - 24px);
+  }
+}
+
 /* --- Filtros (historial) --- */
 
 .filter-bar {
@@ -1158,11 +1380,11 @@ table.data-table {
    que es la única que sí permite salto de línea. */
 .data-table th:nth-child(1),
 .data-table td:nth-child(1) {
-  width: 14%;
+  width: 10%;
 }
 .data-table th:nth-child(2),
 .data-table td:nth-child(2) {
-  width: 20%;
+  width: 15%;
 }
 .data-table td:nth-child(2) {
   white-space: normal;
@@ -1175,7 +1397,7 @@ table.data-table {
    que se les permite envolver en vez de recortar el texto. */
 .data-table th:nth-child(3),
 .data-table td:nth-child(3) {
-  width: 16%;
+  width: 12%;
 }
 .data-table td:nth-child(3) {
   white-space: normal;
@@ -1184,19 +1406,19 @@ table.data-table {
 }
 .data-table th:nth-child(4),
 .data-table td:nth-child(4) {
-  width: 10%;
+  width: 7%;
 }
 .data-table th:nth-child(5),
 .data-table td:nth-child(5) {
-  width: 10%;
+  width: 7%;
 }
 .data-table th:nth-child(6),
 .data-table td:nth-child(6) {
-  width: 10%;
+  width: 8%;
 }
 .data-table th:nth-child(7),
 .data-table td:nth-child(7) {
-  width: 11%;
+  width: 8%;
 }
 .data-table td:nth-child(7) {
   white-space: normal;
@@ -1205,11 +1427,35 @@ table.data-table {
 }
 .data-table th:nth-child(8),
 .data-table td:nth-child(8) {
+  width: 7%;
+}
+
+/* Calidad de datos, Operable y Notificado (columnas 9-11, nuevas): igual que
+   Decisión/Estado, nunca truncan — "INSUFICIENTE" y "No aplica" son valores
+   reales que no deben esconderse detrás de puntos suspensivos. */
+.data-table th:nth-child(9),
+.data-table td:nth-child(9) {
   width: 9%;
+}
+.data-table th:nth-child(10),
+.data-table td:nth-child(10) {
+  width: 8%;
+}
+.data-table th:nth-child(11),
+.data-table td:nth-child(11) {
+  width: 8%;
+}
+.data-table td:nth-child(9),
+.data-table td:nth-child(10),
+.data-table td:nth-child(11) {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .data-table td:nth-child(3) .badge,
-.data-table td:nth-child(7) .badge {
+.data-table td:nth-child(7) .badge,
+.data-table td:nth-child(9) .badge {
   white-space: normal;
 }
 

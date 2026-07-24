@@ -9,11 +9,28 @@ import { TEXTOS } from "../content/textos";
 import { useHistorial } from "../hooks/useHistorial";
 import { useMetricas } from "../hooks/useMetricas";
 import type { FiltrosHistorial } from "../types/historial";
+import { claveEvaluacion } from "../utils/alertas";
+import { obtenerRegistroPorClave, type RegistroEvaluacion } from "../utils/registroAlertas";
 
 const PAGINA = 20;
 
 function formatearPorcentaje(valor: number | null): string {
   return valor === null ? "—" : `${valor} %`;
+}
+
+function formatearSiNo(valor: boolean): string {
+  return valor ? "Sí" : "No";
+}
+
+/** Calidad de datos, "¿operable?" y "¿notificado?" no vienen en
+ * `GET /decisions/history` (el backend no las expone hoy) — se completan
+ * únicamente para evaluaciones que ESTE navegador presenció en vivo a través
+ * del sistema de alertas (`registroAlertas`, guardado en `localStorage`).
+ * Para cualquier fila más antigua o vista desde otro dispositivo, se muestra
+ * honestamente "No aplica" en vez de inventar un valor — el backend nunca se
+ * modifica para rellenar esto retroactivamente. */
+function registroDe(item: { mercado: { id: string }; fecha: string }): RegistroEvaluacion | null {
+  return obtenerRegistroPorClave(claveEvaluacion(item.mercado.id, item.fecha));
 }
 
 export function PaginaHistorial() {
@@ -195,31 +212,40 @@ export function PaginaHistorial() {
                   <th>{TEXTOS.columnaResultadoOficial}</th>
                   <th>{TEXTOS.columnaEstado}</th>
                   <th>{TEXTOS.columnaModelo}</th>
+                  <th>{TEXTOS.columnaCalidadDatos}</th>
+                  <th>{TEXTOS.columnaOperable}</th>
+                  <th>{TEXTOS.columnaNotificado}</th>
                 </tr>
               </thead>
               <tbody>
-                {decisionesFiltradas.map((item, indice) => (
-                  <tr key={`${item.mercado.id}-${item.fecha}-${indice}`}>
-                    <td>{new Date(item.fecha).toLocaleString("es")}</td>
-                    <td>{item.mercado.pregunta}</td>
-                    <td>
-                      <EstadoBadge codigo={item.codigo} />
-                    </td>
-                    <td className="numeric">
-                      {formatearPorcentaje(item.probabilidad_estimada_porcentaje)}
-                    </td>
-                    <td className="numeric">
-                      {formatearPorcentaje(item.probabilidad_mercado_porcentaje)}
-                    </td>
-                    <td title={item.resultado_oficial ?? TEXTOS.sinResultadoOficial}>
-                      {item.resultado_oficial ?? TEXTOS.sinResultadoOficial}
-                    </td>
-                    <td>
-                      <NivelBadge nivel={item.estado} />
-                    </td>
-                    <td title={item.modelo}>{item.modelo}</td>
-                  </tr>
-                ))}
+                {decisionesFiltradas.map((item, indice) => {
+                  const registro = registroDe(item);
+                  return (
+                    <tr key={`${item.mercado.id}-${item.fecha}-${indice}`}>
+                      <td>{new Date(item.fecha).toLocaleString("es")}</td>
+                      <td>{item.mercado.pregunta}</td>
+                      <td>
+                        <EstadoBadge codigo={item.codigo} />
+                      </td>
+                      <td className="numeric">
+                        {formatearPorcentaje(item.probabilidad_estimada_porcentaje)}
+                      </td>
+                      <td className="numeric">
+                        {formatearPorcentaje(item.probabilidad_mercado_porcentaje)}
+                      </td>
+                      <td title={item.resultado_oficial ?? TEXTOS.sinResultadoOficial}>
+                        {item.resultado_oficial ?? TEXTOS.sinResultadoOficial}
+                      </td>
+                      <td>
+                        <NivelBadge nivel={item.estado} />
+                      </td>
+                      <td title={item.modelo}>{item.modelo}</td>
+                      <td>{registro ? <NivelBadge nivel={registro.calidadDatos} /> : TEXTOS.noAplicaEtiqueta}</td>
+                      <td>{registro ? formatearSiNo(registro.operable) : TEXTOS.noAplicaEtiqueta}</td>
+                      <td>{registro ? formatearSiNo(registro.notificado) : TEXTOS.noAplicaEtiqueta}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
