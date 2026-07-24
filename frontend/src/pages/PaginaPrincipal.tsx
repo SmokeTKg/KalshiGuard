@@ -2,8 +2,8 @@ import type { CSSProperties } from "react";
 import { useState } from "react";
 
 import { Card } from "../components/Card";
-import { ContadorEvaluacion } from "../components/ContadorEvaluacion";
 import { EstadoBadge, estadoVisual } from "../components/EstadoBadge";
+import { MiniChart } from "../components/MiniChart";
 import { nivelTono } from "../components/NivelBadge";
 import { ProbabilityBar } from "../components/ProbabilityBar";
 import {
@@ -12,14 +12,19 @@ import {
   IconClock,
   IconDatabase,
   IconGauge,
+  IconHistoryClock,
   IconLayers,
   IconSlashCircle,
+  IconTrendDown,
+  IconTrendUp,
   IconWifi,
   IconWifiOff,
 } from "../components/icons";
 import { TEXTOS } from "../content/textos";
 import { useDecisionPresentation } from "../hooks/useDecisionPresentation";
 import { useEstadoSistema } from "../hooks/useEstadoSistema";
+import { useResumenBitcoin } from "../hooks/useResumenBitcoin";
+import { formatearRestante, proximaEvaluacion } from "../utils/evaluacion";
 
 const TONO_A_ICONO_ESTADO = {
   success: "status-item__icon--ok",
@@ -29,12 +34,44 @@ const TONO_A_ICONO_ESTADO = {
   neutral: "status-item__icon--off",
 } as const;
 
+function formatearPrecio(valor: number | null): string {
+  if (valor === null) {
+    return TEXTOS.noDisponible;
+  }
+  return valor.toLocaleString("es", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+}
+
+function formatearVariacion(valor: number | null): string {
+  if (valor === null) {
+    return TEXTOS.noDisponible;
+  }
+  const signo = valor > 0 ? "+" : "";
+  return `${signo}${valor} %`;
+}
+
+function formatearTiempoRestante(segundos: number | null): string {
+  if (segundos === null || segundos <= 0) {
+    return TEXTOS.noDisponible;
+  }
+  const horas = Math.floor(segundos / 3600);
+  const minutos = Math.floor((segundos % 3600) / 60);
+  if (horas > 0) {
+    return `${horas} h ${minutos} min`;
+  }
+  return `${minutos} min`;
+}
+
 export function PaginaPrincipal() {
   const { data: estado } = useEstadoSistema();
   const { data: decision, isLoading, isError } = useDecisionPresentation();
+  const { data: resumen } = useResumenBitcoin();
   const [mostrarRazones, setMostrarRazones] = useState(false);
 
   const visualResultado = decision?.mercado ? estadoVisual(decision.resultado.codigo) : null;
+  const variacion = resumen?.variacion_24h_porcentaje ?? null;
+  const proxima = estado?.evaluacion_minutos
+    ? formatearRestante(proximaEvaluacion(estado.evaluacion_minutos, new Date()).getTime() - Date.now())
+    : TEXTOS.noDisponible;
 
   return (
     <main className="page">
@@ -71,11 +108,11 @@ export function PaginaPrincipal() {
         {decision?.mercado && visualResultado && (
           <>
             <article
-              className="decision-card"
+              className="hero-card"
               style={{ "--accent": `var(--color-${visualResultado.tono})` } as CSSProperties}
               aria-labelledby="pregunta-mercado"
             >
-              <p className="decision-card__market">
+              <div className="hero-card__meta">
                 <span className="pill-outline">
                   <IconClock />
                   {TEXTOS.estadoMercadoEtiqueta}: {decision.mercado.estado}
@@ -88,16 +125,16 @@ export function PaginaPrincipal() {
                   )}
                 </span>
                 <span className="pill-outline">
-                  <IconClock />
+                  <IconHistoryClock />
                   {TEXTOS.ultimaEvaluacion}: {new Date(decision.actualizado_en).toLocaleTimeString("es")}
                 </span>
-              </p>
+              </div>
 
-              <h2 id="pregunta-mercado" className="decision-card__question">
+              <h2 id="pregunta-mercado" className="hero-card__question">
                 {decision.mercado.pregunta}
               </h2>
 
-              <div className="decision-card__badge-row">
+              <div className="hero-card__decision">
                 <EstadoBadge codigo={decision.resultado.codigo} tamano="lg" />
                 {decision.probabilidad?.estimada_porcentaje !== null &&
                   decision.probabilidad?.estimada_porcentaje !== undefined && (
@@ -117,10 +154,51 @@ export function PaginaPrincipal() {
                   )}
               </div>
 
-              <p className="decision-card__summary">{decision.resultado.resumen}</p>
+              <p className="hero-card__summary">{decision.resultado.resumen}</p>
+
+              <div className="hero-stats">
+                <div className="hero-stat">
+                  <span className="hero-stat__label">
+                    <span className="hero-stat__glyph" aria-hidden="true">
+                      ₿
+                    </span>
+                    {TEXTOS.precioActualEtiqueta}
+                  </span>
+                  <span className="hero-stat__value">{formatearPrecio(resumen?.precio_actual ?? null)}</span>
+                </div>
+                <div className="hero-stat">
+                  <span className="hero-stat__label">
+                    {variacion !== null && variacion >= 0 ? <IconTrendUp /> : <IconTrendDown />}
+                    {TEXTOS.cambio24hEtiqueta}
+                  </span>
+                  <span
+                    className={`hero-stat__value ${variacion !== null ? (variacion >= 0 ? "hero-stat__value--success" : "hero-stat__value--danger") : ""}`}
+                  >
+                    {formatearVariacion(variacion)}
+                  </span>
+                </div>
+                <div className="hero-stat">
+                  <span className="hero-stat__label">
+                    <IconClock />
+                    {TEXTOS.tiempoRestanteEtiqueta}
+                  </span>
+                  <span className="hero-stat__value">
+                    {formatearTiempoRestante(decision.mercado.tiempo_restante_segundos)}
+                  </span>
+                </div>
+                <div className="hero-stat">
+                  <span className="hero-stat__label">
+                    <IconHistoryClock />
+                    {TEXTOS.proximaEvaluacion}
+                  </span>
+                  <span className="hero-stat__value hero-stat__value--mono">{proxima}</span>
+                </div>
+              </div>
+
+              <MiniChart puntos={resumen?.serie_precios ?? []} />
 
               {decision.resultado.lado_favorecido && (
-                <p className="decision-card__favored">
+                <p className="hero-card__favored">
                   <strong>
                     {TEXTOS.favoreceEnEsteMercado}: {decision.resultado.lado_favorecido}
                   </strong>
@@ -128,7 +206,7 @@ export function PaginaPrincipal() {
               )}
 
               {decision.razones.length > 0 && (
-                <div className="decision-card__reasons">
+                <div className="hero-card__reasons">
                   <button
                     type="button"
                     className="reasons-toggle"
@@ -151,7 +229,7 @@ export function PaginaPrincipal() {
               <p className="risk-notice">{decision.aviso}</p>
             </article>
 
-            <div className="card-grid card-grid--3">
+            <div className="card-grid card-grid--metrics">
               {decision.probabilidad && (
                 <Card
                   eyebrow={TEXTOS.tituloProbabilidad}
@@ -204,17 +282,6 @@ export function PaginaPrincipal() {
                 </Card>
               )}
 
-              {decision.ventaja && (
-                <Card eyebrow={TEXTOS.tituloVentaja} icon={<IconLayers />} ariaLabelledBy="ventaja-titulo">
-                  <div className="stat-block">
-                    <span className="stat-block__value">{decision.ventaja.puntos}</span>
-                    <span className="stat-block__label">
-                      <strong>{decision.ventaja.texto}</strong>
-                    </span>
-                  </div>
-                </Card>
-              )}
-
               <Card ariaLabelledBy="riesgo-titulo">
                 <h3
                   id="riesgo-titulo"
@@ -234,18 +301,21 @@ export function PaginaPrincipal() {
                 </h3>
                 <p className="card-body-text">{decision.calidad_datos.texto}</p>
               </Card>
+
+              {decision.ventaja && (
+                <Card eyebrow={TEXTOS.tituloVentaja} icon={<IconLayers />} ariaLabelledBy="ventaja-titulo">
+                  <div className="stat-block">
+                    <span className="stat-block__value">{decision.ventaja.puntos}</span>
+                    <span className="stat-block__label">
+                      <strong>{decision.ventaja.texto}</strong>
+                    </span>
+                  </div>
+                </Card>
+              )}
             </div>
           </>
         )}
       </section>
-
-      <Card eyebrow={TEXTOS.proximaEvaluacion} icon={<IconClock />}>
-        <ContadorEvaluacion
-          minutos={estado?.evaluacion_minutos}
-          ultimaEvaluacion={decision?.actualizado_en ?? null}
-        />
-        <p className="metrics-note">{TEXTOS.evaluacionExplicacion}</p>
-      </Card>
 
       <Card eyebrow={TEXTOS.estadoSistema} icon={<IconDatabase />} ariaLabelledBy="estado-sistema-titulo">
         <div className="status-grid">

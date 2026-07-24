@@ -1,3 +1,4 @@
+import type { ResumenBitcoin } from "../types/bitcoin";
 import type { EstadoSistema } from "../types/estadoSistema";
 import type { FiltrosHistorial, Historial, MetricasEvaluacion } from "../types/historial";
 import type { DecisionPresentacion, ListaMercados } from "../types/presentacion";
@@ -27,6 +28,7 @@ function construirQuery(params: Record<string, string | number | undefined>): st
 
 export const apiClient = {
   obtenerEstadoSistema: () => obtenerJson<EstadoSistema>("/system/status"),
+  obtenerResumenBitcoin: () => obtenerJson<ResumenBitcoin>("/bitcoin/resumen"),
   obtenerMercados: () => obtenerJson<ListaMercados>("/markets"),
   obtenerDecisionMasReciente: (marketId?: string) =>
     obtenerJson<DecisionPresentacion>(

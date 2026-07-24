@@ -26,6 +26,14 @@ export const TEXTOS = {
   estadoMercadoEtiqueta: "Estado",
   cierreMercadoEtiqueta: "Cierra",
   favoreceEnEsteMercado: "En este mercado favorece",
+
+  // Precio de Bitcoin (GET /bitcoin/resumen)
+  precioActualEtiqueta: "Precio de Bitcoin",
+  cambio24hEtiqueta: "Cambio 24 h",
+  graficoPrecioTitulo: "Precio de Bitcoin",
+  graficoSinDatosSuficientes: "Historial de precios insuficiente todavía",
+  horaActualEtiqueta: "Hora actual",
+  tiempoRestanteEtiqueta: "Cierra en",
   tituloProbabilidad: "Probabilidad",
   probabilidadEstimadaEtiqueta: "Probabilidad estimada",
   probabilidadMercadoEtiqueta: "Probabilidad del mercado",
@@ -66,6 +74,8 @@ export const TEXTOS = {
   filtroDesdeEtiqueta: "Desde",
   filtroHastaEtiqueta: "Hasta",
   filtroMercadoEtiqueta: "Mercado (ID)",
+  busquedaEtiqueta: "Buscar por pregunta",
+  busquedaPlaceholder: "Buscar en los resultados mostrados…",
   sinResultadoOficial: "Sin resultado todavía",
   sinRegistrosHistorial: "No hay decisiones que coincidan con estos filtros.",
   cargandoHistorial: "Cargando historial…",

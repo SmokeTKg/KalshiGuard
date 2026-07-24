@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Card } from "../components/Card";
 import { EstadoBadge } from "../components/EstadoBadge";
@@ -21,6 +21,7 @@ export function PaginaHistorial() {
   const [marketId, setMarketId] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
+  const [busqueda, setBusqueda] = useState("");
   const [limite, setLimite] = useState(PAGINA);
 
   const filtros: FiltrosHistorial = {
@@ -33,6 +34,22 @@ export function PaginaHistorial() {
 
   const { data: historial, isLoading } = useHistorial(filtros);
   const { data: metricas } = useMetricas(marketId || undefined);
+
+  // La búsqueda es un filtro adicional del lado del cliente sobre la página
+  // ya obtenida (el backend solo filtra por ID exacto de mercado, sección 38)
+  // — no cambia ningún contrato ni endpoint, solo afina lo que ya llegó.
+  const decisionesFiltradas = useMemo(() => {
+    if (!historial) {
+      return [];
+    }
+    const termino = busqueda.trim().toLowerCase();
+    if (!termino) {
+      return historial.decisiones;
+    }
+    return historial.decisiones.filter((item) =>
+      item.mercado.pregunta.toLowerCase().includes(termino),
+    );
+  }, [historial, busqueda]);
 
   return (
     <main className="page">
@@ -47,7 +64,7 @@ export function PaginaHistorial() {
           </p>
 
           {metricas.tamano_muestra > 0 ? (
-            <div className="card-grid card-grid--3" style={{ marginTop: 14 }}>
+            <div className="card-grid card-grid--metrics" style={{ marginTop: 14 }}>
               <div className="metric-block">
                 <p className="metric-label">
                   {TEXTOS.precisionSenalesEtiqueta}: {formatearPorcentaje(metricas.precision_senales_porcentaje)}
@@ -82,6 +99,18 @@ export function PaginaHistorial() {
 
       <Card eyebrow={TEXTOS.filtroEstadoEtiqueta} icon={<IconSearch />} ariaLabelledBy="filtros-titulo">
         <div className="filter-bar">
+          <label className="field field--search">
+            {TEXTOS.busquedaEtiqueta}
+            <span className="field__input-icon">
+              <IconSearch />
+              <input
+                type="text"
+                placeholder={TEXTOS.busquedaPlaceholder}
+                value={busqueda}
+                onChange={(evento) => setBusqueda(evento.target.value)}
+              />
+            </span>
+          </label>
           <label className="field">
             {TEXTOS.filtroEstadoEtiqueta}
             <select
@@ -144,7 +173,7 @@ export function PaginaHistorial() {
           </Card>
         )}
 
-        {historial && historial.decisiones.length === 0 && (
+        {historial && decisionesFiltradas.length === 0 && (
           <Card>
             <div className="empty-state">
               <IconSearch />
@@ -153,7 +182,7 @@ export function PaginaHistorial() {
           </Card>
         )}
 
-        {historial && historial.decisiones.length > 0 && (
+        {historial && decisionesFiltradas.length > 0 && (
           <div className="table-wrap">
             <table className="data-table">
               <thead>
@@ -169,7 +198,7 @@ export function PaginaHistorial() {
                 </tr>
               </thead>
               <tbody>
-                {historial.decisiones.map((item, indice) => (
+                {decisionesFiltradas.map((item, indice) => (
                   <tr key={`${item.mercado.id}-${item.fecha}-${indice}`}>
                     <td>{new Date(item.fecha).toLocaleString("es")}</td>
                     <td>{item.mercado.pregunta}</td>
