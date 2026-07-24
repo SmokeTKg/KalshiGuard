@@ -102,11 +102,20 @@ class DecisionEngine:
             )
 
         if not data.probability.available:
+            # Ni el modelo campeón ni el motor inicial determinista pudieron
+            # producir una probabilidad para este ciclo (falta el precio, el
+            # umbral, la volatilidad observada, o el mercado usa un
+            # comparador que el ancla estadística no soporta) — esto es
+            # genuinamente "falta un dato indispensable para interpretar el
+            # ciclo actual" (sección 10), nunca "todavía no hay historial o
+            # modelo entrenado": la ausencia de un modelo campeón por sí sola
+            # NUNCA llega a esta rama, porque `CascadingModel` siempre cae al
+            # motor inicial antes de reportar `available=False`.
             return Decision(
-                OperationalOutcome.VALIDATING,
+                OperationalOutcome.MISSING_DATA,
                 quality,
                 risk,
-                ("NO_CHAMPION_MODEL",),
+                ("NO_PROBABILITY_ANCHOR",),
                 probability_market=market_probability,
                 model_version=model_version,
             )

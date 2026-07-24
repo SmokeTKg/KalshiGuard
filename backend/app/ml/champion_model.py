@@ -9,9 +9,13 @@ síncrona, tal como exige `ChampionModelPort` (`app/services/probability_service
 por eso la carga ocurre antes de construir `DecisionOrchestrator`, no dentro
 de él.
 
-Si no hay ningún modelo `CHAMPION` en el registro todavía, se devuelve
-`NoChampionModel()` — el mismo comportamiento honesto de la fase 6, sin
-ningún caso especial adicional que el resto del sistema deba conocer.
+Si no hay ningún modelo `CHAMPION` en el registro todavía, o si el artefacto
+registrado no carga (falta, hash no coincide) o falla al predecir, el
+resultado siempre se envuelve en `CascadingModel` (sección 9: "rollback al
+motor inicial"), que cae automáticamente al motor inicial determinista
+(`InitialEngineModel`) en la misma llamada — nunca se devuelve una ausencia
+total de predicción disponible solo porque el campeón no está en condiciones
+de operar.
 """
 
 from __future__ import annotations
@@ -26,8 +30,10 @@ import joblib
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings
 from app.repositories.model_registry_repository import ModelRegistryRepository
-from app.services.probability_service import ChampionModelPort, ModelPrediction, NoChampionModel
+from app.services.initial_engine import CascadingModel, InitialEngineModel
+from app.services.probability_service import ChampionModelPort, ModelPrediction
 
 logger = structlog.get_logger(__name__)
 
@@ -78,10 +84,14 @@ class ChampionRegistryModel:
         )
 
 
-async def load_champion_model(session: AsyncSession, *, model_directory: str) -> ChampionModelPort:
+async def load_champion_model(
+    session: AsyncSession, *, model_directory: str, settings: Settings
+) -> ChampionModelPort:
+    initial_engine = InitialEngineModel(settings)
+
     champion = await ModelRegistryRepository(session).get_champion()
     if champion is None:
-        return NoChampionModel()
+        return CascadingModel(champion=None, initial_engine=initial_engine)
 
     artifact_path = Path(champion.artifact_path)
     if not artifact_path.is_absolute():
@@ -90,7 +100,7 @@ async def load_champion_model(session: AsyncSession, *, model_directory: str) ->
         logger.error(
             "artefacto_de_modelo_no_encontrado", version=champion.version, path=str(artifact_path)
         )
-        return NoChampionModel()
+        return CascadingModel(champion=None, initial_engine=initial_engine)
 
     # Sección 41: "Verificación de hash antes de cargar un modelo" — nunca se
     # deserializa un artefacto (joblib usa pickle internamente, que puede
@@ -104,7 +114,7 @@ async def load_champion_model(session: AsyncSession, *, model_directory: str) ->
             version=champion.version,
             path=str(artifact_path),
         )
-        return NoChampionModel()
+        return CascadingModel(champion=None, initial_engine=initial_engine)
 
     estimator = joblib.load(artifact_path)
     metrics = champion.metrics or {}
@@ -114,9 +124,15 @@ async def load_champion_model(session: AsyncSession, *, model_directory: str) ->
         )
     )
 
-    return ChampionRegistryModel(
+    champion_model = ChampionRegistryModel(
         version=champion.version,
         feature_names=list(champion.feature_names),
         estimator=estimator,
         base_uncertainty=base_uncertainty,
     )
+    # Incluso con un campeón cargado con éxito, `CascadingModel` sigue
+    # cayendo al motor inicial si el campeón alguna vez falla al predecir en
+    # un ciclo concreto (variables incompatibles, excepción de inferencia) —
+    # sección 9: el rollback es automático, no depende de que el problema se
+    # detecte antes de servir la predicción.
+    return CascadingModel(champion=champion_model, initial_engine=initial_engine)

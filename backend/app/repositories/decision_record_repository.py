@@ -52,6 +52,8 @@ class DecisionRecordRepository:
         effective_config: dict[str, Any] | None = None,
         input_hash: str | None = None,
         time_remaining_seconds: int | None = None,
+        decision_origin: str | None = None,
+        operable: bool | None = None,
     ) -> DecisionRecord:
         record = DecisionRecord(
             market_id=market_id,
@@ -73,6 +75,8 @@ class DecisionRecordRepository:
             effective_config=effective_config,
             input_hash=input_hash,
             time_remaining_seconds=time_remaining_seconds,
+            decision_origin=decision_origin,
+            operable=operable,
             resolved=False,
             resolution_status=ResolutionStatus.PENDING,
         )

@@ -99,6 +99,47 @@ def compute_base_exceedance_probability(
     return Decimal(str(1 - probability_above))
 
 
+def compute_between_probability(
+    current_price: Decimal,
+    threshold_low: Decimal,
+    threshold_high: Decimal,
+    volatility_per_second: Decimal,
+    time_remaining_seconds: int,
+) -> Decimal | None:
+    """P(umbral_bajo < precio_final < umbral_alto) bajo el mismo paseo
+    aleatorio log-normal sin deriva que `compute_base_exceedance_probability`
+    (misma referencia estadística, sin asumir que Bitcoin tienda a subir o
+    bajar) — la probabilidad de terminar DENTRO de un rango en vez de por
+    encima o por debajo de un único umbral. Necesario porque la mayoría de
+    los mercados reales de Kalshi para Bitcoin son de rango (`Comparator.
+    BETWEEN`, ej. "¿entre $74,000 y $74,500?"), no de umbral simple — sin
+    esto, el motor inicial no podría calcular ninguna probabilidad para casi
+    ningún mercado real en producción.
+
+    Devuelve `None` en las mismas condiciones que la versión de umbral simple
+    (precio, umbrales, volatilidad o tiempo restante no válidos), más cuando
+    `threshold_high` no es estrictamente mayor que `threshold_low`."""
+
+    if (
+        current_price <= 0
+        or threshold_low <= 0
+        or threshold_high <= 0
+        or threshold_high <= threshold_low
+        or time_remaining_seconds <= 0
+        or volatility_per_second <= 0
+    ):
+        return None
+
+    sigma_sqrt_t = float(volatility_per_second) * math.sqrt(time_remaining_seconds)
+    if sigma_sqrt_t == 0:
+        return None
+
+    d_low = math.log(float(threshold_low) / float(current_price)) / sigma_sqrt_t
+    d_high = math.log(float(threshold_high) / float(current_price)) / sigma_sqrt_t
+    probability_between = _NORMAL.cdf(d_high) - _NORMAL.cdf(d_low)
+    return Decimal(str(max(0.0, min(1.0, probability_between))))
+
+
 def compute_convergence_velocity(
     current_price: Decimal, threshold: Decimal, price_slope_per_second: Decimal
 ) -> Decimal:

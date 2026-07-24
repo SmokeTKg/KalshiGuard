@@ -40,6 +40,12 @@ from app.repositories.decision_record_repository import DecisionRecordRepository
 from app.repositories.market_repository import MarketRepository
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
+# Los endpoints reales usan `datetime.now(UTC)` (hora real de ejecución), no
+# `NOW`, para decidir si un mercado sigue vigente (`MarketRepository.
+# list_open_compatible` ahora también filtra por `close_time`) — un cierre
+# fijo en el pasado simulado haría que estos mercados de prueba dejaran de
+# verse como abiertos en cuanto el reloj real pase de `NOW`.
+FAR_FUTURE_CLOSE = datetime(2099, 1, 1, tzinfo=UTC)
 
 
 @pytest_asyncio.fixture
@@ -67,7 +73,7 @@ async def client_with_market() -> AsyncIterator[tuple[AsyncClient, int]]:
             threshold=Decimal("100000"),
             threshold_high=None,
             window_start=NOW,
-            window_end=NOW,
+            window_end=FAR_FUTURE_CLOSE,
             resolution_source="Kalshi",
             favorable_direction_yes=None,
             favorable_direction_no=None,
@@ -204,7 +210,7 @@ def _normalized_market() -> NormalizedMarket:
         threshold=Decimal("100000"),
         threshold_high=None,
         window_start=NOW,
-        window_end=NOW,
+        window_end=FAR_FUTURE_CLOSE,
         resolution_source="Kalshi",
         favorable_direction_yes=None,
         favorable_direction_no=None,

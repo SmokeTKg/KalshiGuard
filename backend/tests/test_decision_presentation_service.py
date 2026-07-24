@@ -63,6 +63,8 @@ def test_contract_shape_matches_section_32() -> None:
         "resultado",
         "probabilidad",
         "ventaja",
+        "motor_origen",
+        "aprendizaje_estado",
         "riesgo",
         "calidad_datos",
         "razones",
@@ -77,6 +79,48 @@ def test_contract_shape_matches_section_32() -> None:
         "tiempo_restante_segundos",
     }
     assert set(result["resultado"].keys()) == {"codigo", "titulo", "lado_favorecido", "resumen"}
+
+
+def test_decision_origin_is_reported_separately_from_the_outcome() -> None:
+    """Sección 5: el origen (motor inicial o modelo campeón) es un campo
+    propio, nunca sustituye la decisión real (SUBE/BAJA/NO OPERAR/...)."""
+
+    motor_inicial = build_presentation(_input(decision_origin="MOTOR_INICIAL"))
+    modelo_campeon = build_presentation(_input(decision_origin="MODELO_CAMPEON"))
+    sin_dato = build_presentation(_input(decision_origin=None))
+
+    assert motor_inicial["motor_origen"] == "Motor inicial"
+    assert modelo_campeon["motor_origen"] == "Modelo campeón"
+    assert sin_dato["motor_origen"] == "No disponible"
+    # El resultado real nunca cambia según el origen.
+    assert motor_inicial["resultado"]["codigo"] == modelo_campeon["resultado"]["codigo"] == "SUBE"
+
+
+def test_learning_status_never_replaces_the_real_decision() -> None:
+    """Ejemplo correcto de la sección 5: Decisión: NO OPERAR / Motor: Motor
+    inicial / Aprendizaje: Validación en curso — nunca "Decisión: VALIDACIÓN
+    EN CURSO" como única respuesta operativa."""
+
+    result = build_presentation(
+        _input(
+            decision=_decision(outcome=OperationalOutcome.NO_TRADE, reasons=("INSUFFICIENT_EDGE",)),
+            decision_origin="MOTOR_INICIAL",
+            has_champion_model=False,
+        )
+    )
+
+    assert result["resultado"]["codigo"] == "NO OPERAR"
+    assert result["motor_origen"] == "Motor inicial"
+    assert result["aprendizaje_estado"] == "Validación en curso"
+
+    with_champion = build_presentation(
+        _input(
+            decision=_decision(outcome=OperationalOutcome.NO_TRADE, reasons=("INSUFFICIENT_EDGE",)),
+            decision_origin="MOTOR_INICIAL",
+            has_champion_model=True,
+        )
+    )
+    assert with_champion["aprendizaje_estado"] == "Modelo campeón aprobado"
     assert set(result["probabilidad"].keys()) == {
         "estimada_porcentaje",
         "mercado_porcentaje",

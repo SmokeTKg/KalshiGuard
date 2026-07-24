@@ -153,10 +153,12 @@ class IngestionJobs:
         `_kalshi_snapshots_body`: evita mantener una transacción de escritura
         larga cuando hay muchos mercados abiertos)."""
 
-        market_repository = MarketRepository(session)
-        markets = await market_repository.list_open_compatible()
-        model = await load_champion_model(session, model_directory=self._settings.model_directory)
         as_of = datetime.now(UTC)
+        market_repository = MarketRepository(session)
+        markets = await market_repository.list_open_compatible(as_of=as_of)
+        model = await load_champion_model(
+            session, model_directory=self._settings.model_directory, settings=self._settings
+        )
         drift = await DriftDetectionService(session, self._settings).assess(as_of)
         drift_repo = DriftEventRepository(session)
         for signal in drift.signals:

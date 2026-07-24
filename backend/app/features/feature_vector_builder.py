@@ -19,6 +19,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.domain.entities import NormalizedMarket
+from app.domain.enums import Comparator
 from app.features.bitcoin_price_features import (
     compute_all_standard_returns,
     compute_distance_from_moving_average,
@@ -29,6 +30,7 @@ from app.features.bitcoin_price_features import (
 )
 from app.features.cross_features import (
     compute_base_exceedance_probability,
+    compute_between_probability,
     compute_closeness_to_close,
     compute_convergence_velocity,
     compute_model_market_disagreement,
@@ -196,13 +198,25 @@ def build_feature_vector(market_id: int, inputs: FeatureVectorInputs) -> Feature
             and kalshi_time_remaining
             and inputs.market.comparator is not None
         ):
-            base_probability = compute_base_exceedance_probability(
-                current_price_point.price,
-                inputs.market.threshold,
-                volatility_1h,
-                kalshi_time_remaining,
-                inputs.market.comparator,
-            )
+            if (
+                inputs.market.comparator == Comparator.BETWEEN
+                and inputs.market.threshold_high is not None
+            ):
+                base_probability = compute_between_probability(
+                    current_price_point.price,
+                    inputs.market.threshold,
+                    inputs.market.threshold_high,
+                    volatility_1h,
+                    kalshi_time_remaining,
+                )
+            elif inputs.market.comparator != Comparator.BETWEEN:
+                base_probability = compute_base_exceedance_probability(
+                    current_price_point.price,
+                    inputs.market.threshold,
+                    volatility_1h,
+                    kalshi_time_remaining,
+                    inputs.market.comparator,
+                )
         values["base_exceedance_probability"] = base_probability
 
         if base_probability is not None and kalshi_snapshot is not None:

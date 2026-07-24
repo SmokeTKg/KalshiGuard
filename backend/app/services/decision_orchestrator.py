@@ -21,7 +21,7 @@ from app.clients.binance_orderbook import OrderBookSyncState
 from app.config import Settings
 from app.domain.direction_translation import compute_favorable_directions
 from app.domain.entities import NormalizedMarket
-from app.domain.enums import DriftSeverity
+from app.domain.enums import DriftSeverity, OperationalOutcome
 from app.features.feature_vector_builder import FeatureVectorInputs, build_feature_vector
 from app.features.kalshi_features import compute_time_remaining_seconds
 from app.features.price_series import candles_to_price_points, ticks_to_price_points
@@ -32,8 +32,9 @@ from app.repositories.decision_record_repository import DecisionRecordRepository
 from app.repositories.market_snapshot_repository import MarketSnapshotRepository
 from app.services.data_quality_service import DataQualityService, QualityAssessmentInput
 from app.services.decision_engine import DecisionEngine, DecisionInput
+from app.services.initial_engine import InitialEngineModel, is_motor_inicial
 from app.services.market_probability_service import MarketProbabilityService
-from app.services.probability_service import ChampionModelPort, NoChampionModel, ProbabilityService
+from app.services.probability_service import ChampionModelPort, ProbabilityService
 from app.services.risk_assessment_service import RiskAssessmentService, RiskFactors
 
 DEFAULT_SYMBOL = "BTCUSDT"
@@ -78,6 +79,27 @@ def _decimal_or_none(value: object) -> Decimal | None:
     return Decimal(str(value))
 
 
+# Sección 6: "si era operable" — una decisión es operable si y solo si el
+# motor llegó a emitir SUBE o BAJA. Todas las demás condiciones que
+# `DecisionEngine` ya exige antes de llegar ahí (calidad suficiente, mercado
+# abierto y compatible, riesgo e incertidumbre aceptables, ventaja
+# suficiente) son prerrequisitos de esa misma rama — nunca se recalculan por
+# separado aquí, para no duplicar ni desincronizar la lógica de negocio.
+_OPERABLE_OUTCOMES = frozenset({OperationalOutcome.UP, OperationalOutcome.DOWN})
+
+
+def _origin_for(model_version: str | None) -> str:
+    """"MOTOR_INICIAL" o "MODELO_CAMPEON" (sección 5: "cada decisión debe
+    guardar un campo que indique su origen"). Nunca `None`: incluso sin
+    ninguna probabilidad disponible (`model_version=None`, ej. mercado
+    incompatible o cerrado) se documenta como motor inicial, porque es el
+    único motor que este sistema opera por defecto."""
+
+    if model_version and not is_motor_inicial(model_version):
+        return "MODELO_CAMPEON"
+    return "MOTOR_INICIAL"
+
+
 @dataclass(frozen=True)
 class DecisionCycleResult:
     record: DecisionRecord
@@ -102,7 +124,14 @@ class DecisionOrchestrator:
         self._binance_repo = BinanceRepository(session)
         self._decision_repo = DecisionRecordRepository(session)
         self._data_quality_service = DataQualityService(settings)
-        self._probability_service = ProbabilityService(model or NoChampionModel())
+        # Motor operativo inicial (sección "arquitectura obligatoria"): si no
+        # se pasa un modelo campeón explícito, el sistema sigue produciendo
+        # decisiones reales con el motor determinista en vez de declararse
+        # sin predicción disponible. `load_champion_model` ya envuelve el
+        # campeón real (si existe) en el mismo mecanismo de reserva
+        # (`CascadingModel`) — este `InitialEngineModel` es solo el
+        # respaldo para cuando ni siquiera se intentó cargar un campeón.
+        self._probability_service = ProbabilityService(model or InitialEngineModel(settings))
         self._market_probability_service = MarketProbabilityService(settings)
         self._risk_service = RiskAssessmentService(settings)
         self._decision_engine = DecisionEngine(settings)
@@ -208,6 +237,8 @@ class DecisionOrchestrator:
             feature_version=feature_vector.feature_version,
             input_hash=feature_vector.content_hash,
             time_remaining_seconds=time_remaining,
+            decision_origin=_origin_for(decision.model_version),
+            operable=decision.outcome in _OPERABLE_OUTCOMES,
         )
 
         return DecisionCycleResult(

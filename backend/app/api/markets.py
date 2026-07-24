@@ -11,11 +11,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
+from app.ml.champion_model import load_champion_model
 from app.models.base import get_session
 from app.presentation.decision_presentation_service import PresentationInput, build_presentation
 from app.presentation.spanish_dictionary import MESSAGES
 from app.repositories.decision_record_repository import DecisionRecordRepository
 from app.repositories.market_repository import MarketRepository
+from app.repositories.model_registry_repository import ModelRegistryRepository
 from app.services.decision_engine import Decision
 from app.services.decision_orchestrator import DecisionOrchestrator
 
@@ -80,8 +82,14 @@ async def get_market_presentation(
         # Todavía no hay ninguna decisión calculada para este mercado; se
         # calcula una en el momento en vez de mostrar un estado vacío
         # engañoso (sección 4.4: la abstención es un resultado válido, pero
-        # "no hay datos todavía" es distinto de "no conviene operar").
-        orchestrator = DecisionOrchestrator(session, settings)
+        # "no hay datos todavía" es distinto de "no conviene operar"). Usa el
+        # modelo campeón si existe (con reserva automática al motor inicial),
+        # igual que el ciclo programado — nunca solo el motor inicial por
+        # defecto en este camino específico.
+        model = await load_champion_model(
+            session, model_directory=settings.model_directory, settings=settings
+        )
+        orchestrator = DecisionOrchestrator(session, settings, model=model)
         result = await orchestrator.run_for_market(market, as_of=now)
         await session.commit()
         record = result.record
@@ -101,6 +109,7 @@ async def get_market_presentation(
         model_version=record.model_version,
     )
 
+    champion = await ModelRegistryRepository(session).get_champion()
     presentation_input = PresentationInput(
         market_id=market.external_ticker,
         question=market.title,
@@ -110,5 +119,7 @@ async def get_market_presentation(
         decision=decision,
         updated_at=record.timestamp_decision,
         incompatibility_reason=market.incompatibility_reason,
+        decision_origin=record.decision_origin,
+        has_champion_model=champion is not None,
     )
     return build_presentation(presentation_input)

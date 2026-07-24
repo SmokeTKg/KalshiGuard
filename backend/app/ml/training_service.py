@@ -29,6 +29,7 @@ from app.domain.enums import DriftSeverity
 from app.domain.probability_metrics import brier_score, calibration_error, log_loss
 from app.ml.baselines import (
     HistoricalFrequencyBaseline,
+    initial_engine_probability,
     market_implied_probability,
     segment_by_event_type,
     segment_by_horizon_bucket,
@@ -50,6 +51,7 @@ MIN_PROMOTION_SAMPLE = 30
 _CALIBRATION_CV_FOLDS = 2
 MIN_BRIER_IMPROVEMENT_OVER_MARKET = 0.0  # sección 24: "supera al baseline" — margen mínimo
 MIN_BRIER_IMPROVEMENT_OVER_CHAMPION = 0.0
+MIN_BRIER_IMPROVEMENT_OVER_INITIAL_ENGINE = 0.0  # sección 8: "supera al motor inicial"
 
 
 def _feature_matrix(examples: list[TrainingExample]) -> np.ndarray:
@@ -108,6 +110,7 @@ class FoldMetrics:
     combined_signal_precision: float | None
     market_brier_score: float | None
     baseline_brier_score: float | None
+    initial_engine_brier_score: float | None
     by_event_type: list[SegmentMetric] = field(default_factory=list)
     by_horizon: list[SegmentMetric] = field(default_factory=list)
 
@@ -219,6 +222,14 @@ def _evaluate_fold(
     baseline = HistoricalFrequencyBaseline.fit(fold.train, segment_by_event_type)
     baseline_pairs = [(Decimal(str(baseline.predict(e))), e.label_yes) for e in fold.evaluation]
 
+    initial_engine_pairs = [
+        (Decimal(str(p)), e.label_yes)
+        for e, p in zip(
+            fold.evaluation, map(initial_engine_probability, fold.evaluation), strict=True
+        )
+        if p is not None
+    ]
+
     return FoldMetrics(
         fold_index=fold_index,
         train_size=len(fold.train),
@@ -234,6 +245,9 @@ def _evaluate_fold(
         combined_signal_precision=combined,
         market_brier_score=(float(s) if (s := brier_score(market_pairs)) is not None else None),
         baseline_brier_score=(float(s) if (s := brier_score(baseline_pairs)) is not None else None),
+        initial_engine_brier_score=(
+            float(s) if (s := brier_score(initial_engine_pairs)) is not None else None
+        ),
         by_event_type=_segment_metrics(fold.evaluation, probabilities, segment_by_event_type),
         by_horizon=_segment_metrics(fold.evaluation, probabilities, segment_by_horizon_bucket),
     )
@@ -356,6 +370,27 @@ def decide_promotion(
                 False,
                 f"No mejora la probabilidad implícita del mercado "
                 f"(candidato={candidate.mean_brier_score:.4f}, mercado={mean_market_brier:.4f}).",
+            )
+
+    # Sección 8: "supera al motor inicial fuera de muestra" — un candidato
+    # que ni siquiera mejora la referencia estadística determinista (que ya
+    # funciona sin ningún entrenamiento) no aporta nada real como campeón.
+    initial_engine_briers = [
+        m.initial_engine_brier_score
+        for m in candidate.fold_metrics
+        if m.initial_engine_brier_score is not None
+    ]
+    if initial_engine_briers:
+        mean_initial_engine_brier = sum(initial_engine_briers) / len(initial_engine_briers)
+        if (
+            candidate.mean_brier_score
+            > mean_initial_engine_brier - MIN_BRIER_IMPROVEMENT_OVER_INITIAL_ENGINE
+        ):
+            return PromotionDecision(
+                False,
+                f"No mejora al motor inicial "
+                f"(candidato={candidate.mean_brier_score:.4f}, "
+                f"motor inicial={mean_initial_engine_brier:.4f}).",
             )
 
     if (

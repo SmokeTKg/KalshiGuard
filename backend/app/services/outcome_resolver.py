@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.kalshi_client import KalshiClient
-from app.domain.enums import FavoredSide
+from app.domain.enums import FavoredSide, MarketStatus
 from app.models.market import Market
 from app.repositories.decision_record_repository import DecisionRecordRepository
 from app.repositories.market_repository import MarketRepository
@@ -99,6 +99,14 @@ class OutcomeResolver:
             await self._decision_repository.attach_resolution(
                 record, official_outcome=official_side, resolved_at=as_of
             )
+
+        # Sin esto, `market.status` se queda en ABIERTO para siempre — nada
+        # más en el sistema lo actualiza una vez que Kalshi ya no lo lista
+        # como abierto (causa real, confirmada con
+        # `scripts/diagnostico_historial.py`, de que el ciclo de decisión
+        # siguiera evaluando miles de mercados ya resueltos en cada ejecución).
+        market.status = MarketStatus.RESOLVED
+        await self._session.flush()
 
         return MarketResolutionOutcome(
             market_ticker=market.external_ticker,

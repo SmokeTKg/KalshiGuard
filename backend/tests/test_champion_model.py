@@ -16,11 +16,16 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings
 from app.ml.champion_model import ChampionRegistryModel, load_champion_model
 from app.repositories.model_registry_repository import ModelRegistryRepository
-from app.services.probability_service import NoChampionModel
+from app.services.initial_engine import CascadingModel, is_motor_inicial
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def _settings(**overrides: object) -> Settings:
+    return Settings(_env_file=None, **overrides)  # type: ignore[arg-type]
 
 
 def _fit_dummy_estimator() -> Pipeline:
@@ -47,8 +52,14 @@ async def _register_champion(
 
 @pytest.mark.asyncio
 async def test_returns_no_champion_model_when_registry_is_empty(db_session: AsyncSession) -> None:
-    model = await load_champion_model(db_session, model_directory=".")
-    assert isinstance(model, NoChampionModel)
+    model = await load_champion_model(db_session, model_directory=".", settings=_settings())
+    assert isinstance(model, CascadingModel)
+    assert model.champion is None
+    # Sección 9: sin ningún campeón registrado, el sistema sigue produciendo
+    # una predicción real vía el motor inicial en vez de quedarse sin nada.
+    prediction = model.predict({"base_exceedance_probability": "0.7"})
+    assert prediction is not None
+    assert is_motor_inicial(prediction.model_version)
 
 
 @pytest.mark.asyncio
@@ -70,8 +81,11 @@ async def test_returns_no_champion_model_when_artifact_file_is_missing(
     await registry.promote_to_champion(candidate, reason="prueba", promoted_at=T0)
     await db_session.commit()
 
-    model = await load_champion_model(db_session, model_directory=str(tmp_path))
-    assert isinstance(model, NoChampionModel)
+    model = await load_champion_model(
+        db_session, model_directory=str(tmp_path), settings=_settings()
+    )
+    assert isinstance(model, CascadingModel)
+    assert model.champion is None
 
 
 @pytest.mark.asyncio
@@ -82,8 +96,11 @@ async def test_returns_no_champion_model_when_artifact_hash_does_not_match(
     joblib.dump(_fit_dummy_estimator(), artifact_path)
     await _register_champion(db_session, artifact_path, artifact_hash="0" * 64)
 
-    model = await load_champion_model(db_session, model_directory=str(tmp_path))
-    assert isinstance(model, NoChampionModel)
+    model = await load_champion_model(
+        db_session, model_directory=str(tmp_path), settings=_settings()
+    )
+    assert isinstance(model, CascadingModel)
+    assert model.champion is None
 
 
 @pytest.mark.asyncio
@@ -99,8 +116,11 @@ async def test_detects_tampering_after_registration(
 
     artifact_path.write_bytes(b"contenido completamente distinto")
 
-    model = await load_champion_model(db_session, model_directory=str(tmp_path))
-    assert isinstance(model, NoChampionModel)
+    model = await load_champion_model(
+        db_session, model_directory=str(tmp_path), settings=_settings()
+    )
+    assert isinstance(model, CascadingModel)
+    assert model.champion is None
 
 
 @pytest.mark.asyncio
@@ -111,8 +131,11 @@ async def test_loads_and_predicts_when_hash_matches(
     joblib.dump(_fit_dummy_estimator(), artifact_path)
     await _register_champion(db_session, artifact_path)
 
-    model = await load_champion_model(db_session, model_directory=str(tmp_path))
-    assert isinstance(model, ChampionRegistryModel)
+    model = await load_champion_model(
+        db_session, model_directory=str(tmp_path), settings=_settings()
+    )
+    assert isinstance(model, CascadingModel)
+    assert isinstance(model.champion, ChampionRegistryModel)
 
     prediction = model.predict({"btc_return_5m": 1.0})
     assert prediction is not None

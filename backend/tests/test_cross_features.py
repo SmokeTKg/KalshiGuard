@@ -5,6 +5,7 @@ from decimal import Decimal
 from app.domain.enums import Comparator
 from app.features.cross_features import (
     compute_base_exceedance_probability,
+    compute_between_probability,
     compute_closeness_to_close,
     compute_convergence_velocity,
     compute_distance_to_threshold,
@@ -125,6 +126,85 @@ class TestExceedanceProbability:
         assert (
             compute_base_exceedance_probability(
                 Decimal("100"), Decimal("100"), Decimal("0"), 100, Comparator.GREATER_THAN
+            )
+            is None
+        )
+
+
+class TestBetweenProbability:
+    """La mayoría de los mercados reales de Kalshi para Bitcoin son de rango
+    (`Comparator.BETWEEN`) — sin esta referencia, el motor inicial no podría
+    calcular ninguna probabilidad para casi ningún mercado real."""
+
+    def test_price_centered_in_a_wide_range_is_likely_to_stay_inside(self) -> None:
+        prob = compute_between_probability(
+            current_price=Decimal("100"),
+            threshold_low=Decimal("50"),
+            threshold_high=Decimal("200"),
+            volatility_per_second=Decimal("0.0001"),
+            time_remaining_seconds=100,
+        )
+        assert prob is not None
+        assert prob > Decimal("0.9")
+
+    def test_price_far_outside_the_range_is_unlikely_to_land_inside(self) -> None:
+        prob = compute_between_probability(
+            current_price=Decimal("500"),
+            threshold_low=Decimal("50"),
+            threshold_high=Decimal("100"),
+            volatility_per_second=Decimal("0.0001"),
+            time_remaining_seconds=100,
+        )
+        assert prob is not None
+        assert prob < Decimal("0.01")
+
+    def test_higher_volatility_reduces_probability_of_staying_in_a_narrow_range(self) -> None:
+        low_vol = compute_between_probability(
+            current_price=Decimal("100"),
+            threshold_low=Decimal("95"),
+            threshold_high=Decimal("105"),
+            volatility_per_second=Decimal("0.0005"),
+            time_remaining_seconds=100,
+        )
+        high_vol = compute_between_probability(
+            current_price=Decimal("100"),
+            threshold_low=Decimal("95"),
+            threshold_high=Decimal("105"),
+            volatility_per_second=Decimal("0.01"),
+            time_remaining_seconds=100,
+        )
+        assert low_vol is not None
+        assert high_vol is not None
+        assert high_vol < low_vol
+
+    def test_none_when_threshold_high_is_not_above_threshold_low(self) -> None:
+        assert (
+            compute_between_probability(
+                current_price=Decimal("100"),
+                threshold_low=Decimal("100"),
+                threshold_high=Decimal("100"),
+                volatility_per_second=Decimal("0.01"),
+                time_remaining_seconds=100,
+            )
+            is None
+        )
+
+    def test_none_for_non_positive_inputs(self) -> None:
+        assert (
+            compute_between_probability(
+                Decimal("-1"), Decimal("50"), Decimal("100"), Decimal("0.01"), 100
+            )
+            is None
+        )
+        assert (
+            compute_between_probability(
+                Decimal("100"), Decimal("50"), Decimal("100"), Decimal("0.01"), 0
+            )
+            is None
+        )
+        assert (
+            compute_between_probability(
+                Decimal("100"), Decimal("50"), Decimal("100"), Decimal("0"), 100
             )
             is None
         )

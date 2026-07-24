@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities import NormalizedMarket
@@ -76,10 +76,25 @@ class MarketRepository:
         await self._session.flush()
         return market
 
-    async def list_open_compatible(self) -> list[Market]:
+    async def list_open_compatible(self, as_of: datetime | None = None) -> list[Market]:
+        """Mercados marcados como abiertos Y cuyo cierre real (`close_time`)
+        todavía no haya pasado. Sin este segundo filtro, un mercado cuyo
+        `status` nunca se actualiza a CERRADO/RESUELTO (por ejemplo, mientras
+        `OutcomeResolver` todavía espera el resultado final de Kalshi, o si
+        Kalshi deja de listarlo antes de que lo veamos) se sigue evaluando en
+        cada ciclo de decisión para siempre — la causa real, confirmada con
+        `scripts/diagnostico_historial.py`, de que el historial acumulara
+        miles de filas FALTAN DATOS/VALIDACIÓN EN CURSO sobre mercados ya
+        inertes en vez de reflejar el estado real de un puñado de mercados
+        vigentes. Un mercado sin `close_time` conocido (no debería ocurrir en
+        producción) se conserva de forma conservadora en vez de excluirlo por
+        un dato faltante."""
+
+        as_of = as_of or datetime.now(UTC)
         result = await self._session.execute(
             select(Market).where(
                 Market.status == MarketStatus.OPEN,
+                or_(Market.close_time.is_(None), Market.close_time > as_of),
             )
         )
         return list(result.scalars().all())

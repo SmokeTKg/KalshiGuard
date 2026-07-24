@@ -15,6 +15,10 @@ REASON_TEXT: dict[str, str] = {
     "MARKET_CLOSED": "Este mercado ya cerró.",
     "INSUFFICIENT_DATA_QUALITY": "Los datos disponibles están atrasados o son inconsistentes.",
     "NO_CHAMPION_MODEL": "El modelo aún necesita más mercados resueltos.",
+    "NO_PROBABILITY_ANCHOR": (
+        "Faltan datos indispensables de este ciclo (precio, umbral, volatilidad o "
+        "tiempo restante) para calcular una probabilidad."
+    ),
     "HIGH_RISK": "El riesgo actual es demasiado alto para operar con confianza.",
     "TOO_CLOSE_TO_EXPIRATION": "Queda muy poco tiempo para una señal confiable.",
     "HORIZON_TOO_FAR": "Todavía falta mucho tiempo para el cierre de este mercado.",

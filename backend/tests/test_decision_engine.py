@@ -125,10 +125,16 @@ def test_insufficient_quality_is_missing_data() -> None:
     assert decision.outcome == OperationalOutcome.MISSING_DATA
 
 
-def test_no_model_is_validating() -> None:
+def test_no_probability_anchor_is_missing_data_not_validating() -> None:
+    # Arquitectura de dos niveles: la ausencia de una probabilidad disponible
+    # (ni campeón ni motor inicial pudieron calcular una para este ciclo) es
+    # honestamente "faltan datos indispensables", nunca "todavía no hay
+    # historial o modelo entrenado" — esa distinción es responsabilidad de
+    # `CascadingModel`/`InitialEngineModel` (`app/services/initial_engine.py`),
+    # que siempre intentan producir una predicción real antes de llegar aquí.
     decision = engine.decide(_input())
-    assert decision.outcome == OperationalOutcome.VALIDATING
-    assert decision.reasons == ("NO_CHAMPION_MODEL",)
+    assert decision.outcome == OperationalOutcome.MISSING_DATA
+    assert decision.reasons == ("NO_PROBABILITY_ANCHOR",)
     assert decision.probability_estimated is None
 
 

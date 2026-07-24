@@ -17,6 +17,8 @@ from app.domain.enums import MarketStatus
 from app.presentation.reason_texts import translate_reasons
 from app.presentation.spanish_dictionary import (
     DISCLAIMER,
+    decision_origin_text,
+    learning_status_text,
     market_status_text,
     outcome_summary_text,
     outcome_text,
@@ -40,6 +42,14 @@ class PresentationInput:
     decision: Decision
     updated_at: datetime
     incompatibility_reason: str | None = None
+    # Sección 5 (arquitectura de dos niveles): origen de ESTA decisión ya
+    # persistida, y estado del aprendizaje del sistema en general en este
+    # momento — dos conceptos distintos que nunca deben mezclarse. Ninguno
+    # de los dos reemplaza `resultado.codigo`: la decisión real (SUBE/BAJA/
+    # NO OPERAR/FALTAN DATOS/MERCADO NO COMPATIBLE) siempre se muestra, y
+    # "validación en curso" solo puede aparecer aquí como estado secundario.
+    decision_origin: str | None = None
+    has_champion_model: bool = False
 
 
 def _to_percentage(value: Decimal | None) -> int | None:
@@ -106,6 +116,8 @@ def build_presentation(data: PresentationInput) -> dict[str, Any]:
             "nivel": risk_text(decision.risk),
             "texto": risk_help_text(decision.risk),
         },
+        "motor_origen": decision_origin_text(data.decision_origin),
+        "aprendizaje_estado": learning_status_text(has_champion=data.has_champion_model),
         "calidad_datos": {
             "nivel": quality_text(decision.quality),
             "texto": quality_help_text(decision.quality),

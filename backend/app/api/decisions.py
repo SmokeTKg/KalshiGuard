@@ -31,12 +31,14 @@ from app.models.market import Market
 from app.presentation.decision_presentation_service import PresentationInput, build_presentation
 from app.presentation.spanish_dictionary import (
     MESSAGES,
+    decision_origin_text,
     model_version_text,
     outcome_text,
     resolution_status_text,
 )
 from app.repositories.decision_record_repository import DecisionRecordRepository
 from app.repositories.market_repository import MarketRepository
+from app.repositories.model_registry_repository import ModelRegistryRepository
 from app.services.decision_engine import Decision
 from app.services.decision_orchestrator import DecisionOrchestrator
 from app.services.drift_detection_service import DriftDetectionService
@@ -74,7 +76,9 @@ async def get_latest_decision(
 
     now = datetime.now(UTC)
     if record is None:
-        model = await load_champion_model(session, model_directory=settings.model_directory)
+        model = await load_champion_model(
+            session, model_directory=settings.model_directory, settings=settings
+        )
         drift = await DriftDetectionService(session, settings).assess(now)
         orchestrator = DecisionOrchestrator(
             session, settings, model=model, drift_severity=drift.overall_severity
@@ -97,6 +101,7 @@ async def get_latest_decision(
         edge_points=record.edge_points,
         model_version=record.model_version,
     )
+    champion = await ModelRegistryRepository(session).get_champion()
     presentation_input = PresentationInput(
         market_id=market.external_ticker,
         question=market.title,
@@ -106,6 +111,8 @@ async def get_latest_decision(
         decision=decision,
         updated_at=record.timestamp_decision,
         incompatibility_reason=market.incompatibility_reason,
+        decision_origin=record.decision_origin,
+        has_champion_model=champion is not None,
     )
     return build_presentation(presentation_input)
 
@@ -134,6 +141,8 @@ def _history_item(record: DecisionRecord, market: Market) -> dict[str, Any]:
         "resultado_oficial": record.official_outcome,
         "estado": resolution_status_text(record.resolution_status),
         "modelo": model_version_text(record.model_version),
+        "motor_origen": decision_origin_text(record.decision_origin),
+        "operable": record.operable,
     }
 
 

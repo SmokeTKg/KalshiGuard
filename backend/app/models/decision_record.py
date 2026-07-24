@@ -63,6 +63,14 @@ class DecisionRecord(Base):
     input_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     time_remaining_seconds: Mapped[int | None] = mapped_column(nullable=True)
 
+    # Arquitectura de dos niveles: "MOTOR_INICIAL" o "MODELO_CAMPEON" (`NULL`
+    # para filas anteriores a esta columna, cuyo origen real no se puede
+    # reconstruir con certeza sin inventar un valor). `operable` es una
+    # función pura de `outcome` (SUBE o BAJA) — se persiste para que el
+    # historial y el entrenamiento no tengan que repetir esa regla.
+    decision_origin: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    operable: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+
     resolved: Mapped[bool] = mapped_column(Boolean, default=False)
     official_outcome: Mapped[str | None] = mapped_column(String(8), nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

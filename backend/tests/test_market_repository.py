@@ -115,9 +115,43 @@ async def test_list_open_compatible_filters_by_status(db_session: AsyncSession) 
         normalized=_normalized(),
     )
 
-    open_markets = await repo.list_open_compatible()
+    open_markets = await repo.list_open_compatible(as_of=OPEN + timedelta(hours=1))
     tickers = {m.external_ticker for m in open_markets}
     assert tickers == {"OPEN-1"}
+
+
+async def test_list_open_compatible_excludes_markets_past_their_close_time(
+    db_session: AsyncSession,
+) -> None:
+    """Un mercado cuyo `status` nunca se actualizó a CERRADO/RESUELTO (p. ej.
+    mientras `OutcomeResolver` todavía espera el resultado final de Kalshi) no
+    debe seguir evaluándose para siempre solo porque la columna `status`
+    quedó desactualizada — la causa real de que el historial acumulara miles
+    de filas sobre mercados ya inertes."""
+
+    repo = MarketRepository(db_session)
+    await repo.upsert(
+        external_ticker="STILL-OPEN",
+        series_ticker="KXBTC",
+        title="t",
+        subtitle="s",
+        rules_text="r",
+        status=MarketStatus.OPEN,
+        normalized=_normalized(),
+    )
+    await repo.upsert(
+        external_ticker="STALE-STATUS",
+        series_ticker="KXBTC",
+        title="t",
+        subtitle="s",
+        rules_text="r",
+        status=MarketStatus.OPEN,  # status nunca actualizado, pero ya cerró
+        normalized=_normalized(window_end=OPEN - timedelta(hours=1)),
+    )
+
+    open_markets = await repo.list_open_compatible(as_of=OPEN + timedelta(hours=1))
+    tickers = {m.external_ticker for m in open_markets}
+    assert tickers == {"STILL-OPEN"}
 
 
 async def test_incompatible_market_persists_reason_and_null_thresholds(

@@ -17,6 +17,7 @@ from app.domain.enums import (
     ResolutionStatus,
     RiskLevel,
 )
+from app.services.initial_engine import is_motor_inicial
 
 OUTCOME_TEXT: dict[OperationalOutcome, str] = {
     OperationalOutcome.UP: "SUBE",
@@ -99,6 +100,20 @@ DRIFT_SEVERITY_TEXT: dict[DriftSeverity, str] = {
 }
 
 NO_MODEL_TEXT = "Sin modelo entrenado (validación en curso)"
+MOTOR_INICIAL_TEXT = "Motor inicial (determinista)"
+
+# Sección 5: "cada decisión debe guardar un campo que indique su origen" —
+# distinto del estado de aprendizaje (`APRENDIZAJE_ESTADO_TEXT`), que
+# describe el sistema en su conjunto en este momento, no una decisión
+# concreta ya persistida.
+DECISION_ORIGIN_TEXT: dict[str, str] = {
+    "MOTOR_INICIAL": "Motor inicial",
+    "MODELO_CAMPEON": "Modelo campeón",
+}
+DECISION_ORIGIN_SIN_DATO = "No disponible"
+
+APRENDIZAJE_APROBADO_TEXT = "Modelo campeón aprobado"
+APRENDIZAJE_VALIDACION_TEXT = "Validación en curso"
 
 DISCLAIMER = (
     "Esta herramienta ofrece análisis probabilístico. "
@@ -167,4 +182,18 @@ def drift_severity_text(severity: DriftSeverity) -> str:
 
 
 def model_version_text(model_version: str | None) -> str:
-    return model_version if model_version is not None else NO_MODEL_TEXT
+    if model_version is None:
+        return NO_MODEL_TEXT
+    if is_motor_inicial(model_version):
+        return MOTOR_INICIAL_TEXT
+    return model_version
+
+
+def decision_origin_text(decision_origin: str | None) -> str:
+    if decision_origin is None:
+        return DECISION_ORIGIN_SIN_DATO
+    return DECISION_ORIGIN_TEXT.get(decision_origin, DECISION_ORIGIN_SIN_DATO)
+
+
+def learning_status_text(*, has_champion: bool) -> str:
+    return APRENDIZAJE_APROBADO_TEXT if has_champion else APRENDIZAJE_VALIDACION_TEXT

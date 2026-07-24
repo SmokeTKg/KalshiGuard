@@ -19,6 +19,18 @@ def market_implied_probability(example: TrainingExample) -> float | None:
     return example.market_probability
 
 
+def initial_engine_probability(example: TrainingExample) -> float | None:
+    """La probabilidad del motor operativo inicial determinista
+    (`app/services/initial_engine.py`) para este mismo ejemplo —
+    `base_exceedance_probability` ya viaja en `TRAINABLE_FEATURE_KEYS`
+    (fase 5), así que no hace falta recalcular nada aquí. Un modelo
+    candidato solo puede convertirse en campeón si mejora esta referencia
+    fuera de muestra (sección 8: "compara contra el motor inicial"), no
+    solo el precio de mercado."""
+
+    return example.features.get("base_exceedance_probability")
+
+
 @dataclass(frozen=True)
 class HistoricalFrequencyBaseline:
     """Frecuencia histórica de `y_evento=SÍ` por segmento (sección 21.1),
