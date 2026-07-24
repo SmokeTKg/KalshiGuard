@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from app.api.bitcoin import router as bitcoin_router
 from app.api.decisions import router as decisions_router
 from app.api.health import router as health_router
+from app.api.kalshi import router as kalshi_router
 from app.api.markets import router as markets_router
 from app.config import get_settings
 from app.logging_config import configure_logging, get_logger
@@ -84,3 +85,4 @@ app.include_router(health_router, prefix="/api/v1")
 app.include_router(markets_router, prefix="/api/v1")
 app.include_router(decisions_router, prefix="/api/v1")
 app.include_router(bitcoin_router, prefix="/api/v1")
+app.include_router(kalshi_router, prefix="/api/v1")

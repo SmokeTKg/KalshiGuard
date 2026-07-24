@@ -1,6 +1,7 @@
 import type { ResumenBitcoin } from "../types/bitcoin";
 import type { EstadoSistema } from "../types/estadoSistema";
 import type { FiltrosHistorial, Historial, MetricasEvaluacion } from "../types/historial";
+import type { ResumenKalshi } from "../types/kalshi";
 import type { DecisionPresentacion, ListaMercados } from "../types/presentacion";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
@@ -29,6 +30,10 @@ function construirQuery(params: Record<string, string | number | undefined>): st
 export const apiClient = {
   obtenerEstadoSistema: () => obtenerJson<EstadoSistema>("/system/status"),
   obtenerResumenBitcoin: () => obtenerJson<ResumenBitcoin>("/bitcoin/resumen"),
+  obtenerResumenKalshi: (marketId?: string) =>
+    obtenerJson<ResumenKalshi>(
+      marketId ? `/kalshi/resumen?market_id=${encodeURIComponent(marketId)}` : "/kalshi/resumen",
+    ),
   obtenerMercados: () => obtenerJson<ListaMercados>("/markets"),
   obtenerDecisionMasReciente: (marketId?: string) =>
     obtenerJson<DecisionPresentacion>(
