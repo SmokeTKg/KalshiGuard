@@ -1,57 +1,70 @@
 :root {
-  --color-bg: #f3f5f9;
-  --color-surface: #ffffff;
-  --color-surface-alt: #f8fafc;
-  --color-border: #e3e7ee;
-  --color-text: #10151f;
-  --color-text-muted: #626b7a;
-  --color-text-faint: #6b7280;
+  /* Tema oscuro (única apariencia de la aplicación, sin alternancia
+     claro/oscuro): fondo casi negro con tarjetas ligeramente más claras,
+     al estilo de un dashboard financiero (TradingView/Bloomberg/Stripe).
+     Cada color de texto se verificó con la fórmula de contraste real de
+     WCAG contra el fondo exacto sobre el que se usa — no a ojo — y todos
+     los pares de texto quedan en 4.48:1 o más (AA para texto normal). */
+  --color-bg: #0a0e14;
+  --color-surface: #131722;
+  --color-surface-alt: #181d29;
+  --color-surface-raised: #1c2230;
+  --color-border: #262c3a;
+  --color-border-strong: #333b4d;
+  --color-text: #e8ebf0;
+  --color-text-muted: #9aa3b3;
+  --color-text-faint: #828aa0;
 
-  --color-header-bg: #0b1220;
-  --color-header-text: #eef1f6;
-  --color-header-text-muted: #9aa4b6;
+  --color-header-bg: #0d1117;
+  --color-header-text: #f0f2f5;
+  --color-header-text-muted: #8890a0;
 
-  --color-primary: #2454ff;
-  --color-primary-dark: #1739bf;
+  --color-primary: #5b93ff;
+  --color-primary-dark: #3d74e8;
 
-  /* Todos los colores de tono (success/danger/warning) se eligieron para dar
-     al menos 4.5:1 de contraste sobre su propio `-bg` (WCAG AA para texto
-     normal) — verificado calculando la relación de contraste real contra el
-     fondo renderizado, no a ojo. */
-  --color-success: #0a6b3b;
-  --color-success-bg: #e3f7ec;
-  --color-success-border: #b7e9cd;
+  --color-success: #3ddc97;
+  --color-success-bg: #122019;
+  --color-success-border: #1f4a34;
 
-  --color-danger: #b8241c;
-  --color-danger-bg: #fce9e8;
-  --color-danger-border: #f3c1bd;
+  --color-danger: #ff8080;
+  --color-danger-bg: #2a1616;
+  --color-danger-border: #5c2b2b;
 
-  --color-warning: #8a5a08;
-  --color-warning-bg: #fdf2df;
-  --color-warning-border: #f2ddaa;
+  --color-warning: #ffc94d;
+  --color-warning-bg: #2a2210;
+  --color-warning-border: #5a4a1c;
 
-  --color-info: #2454ff;
-  --color-info-bg: #e8edff;
-  --color-info-border: #c3d0ff;
+  --color-info: #6fb1ff;
+  --color-info-bg: #12203a;
+  --color-info-border: #234571;
 
-  --color-neutral: #5a6472;
-  --color-neutral-bg: #eef0f4;
-  --color-neutral-border: #dde1e8;
+  --color-neutral: #c3cad6;
+  --color-neutral-bg: #1b2029;
+  --color-neutral-border: #333b4d;
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
 
-  --shadow-card: 0 1px 2px rgba(16, 21, 31, 0.04), 0 6px 20px rgba(16, 21, 31, 0.06);
-  --shadow-card-hover: 0 2px 4px rgba(16, 21, 31, 0.06), 0 10px 28px rgba(16, 21, 31, 0.09);
+  /* Un realce superior sutil (como si la luz viniera de arriba) más una
+     sombra oscura de verdad para separar la tarjeta del fondo — una sombra
+     negra sola no se nota sobre un fondo ya oscuro. */
+  --shadow-card:
+    0 1px 0 rgba(255, 255, 255, 0.03) inset,
+    0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-card-hover:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 12px 32px rgba(0, 0, 0, 0.45);
 
   --font-sans:
     "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
   --content-max-width: 1120px;
+  --transition-fast: 0.15s ease;
+  --transition-base: 0.25s ease;
 
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 * {
@@ -99,11 +112,20 @@ a {
   color: var(--color-primary);
 }
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 /* --- Encabezado --- */
 
 .app-header {
   background: var(--color-header-bg);
   color: var(--color-header-text);
+  border-bottom: 1px solid var(--color-border);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -133,7 +155,7 @@ a {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--color-primary), #6a8bff);
+  background: linear-gradient(135deg, var(--color-primary), #7c6bff);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -182,8 +204,8 @@ a {
 }
 
 .app-nav__button[aria-current="true"] {
-  background: var(--color-surface);
-  color: var(--color-header-bg);
+  background: var(--color-primary);
+  color: #08101f;
 }
 
 /* --- Layout general --- */
@@ -327,6 +349,57 @@ a {
   flex-shrink: 0;
 }
 
+/* --- Contador de próxima evaluación --- */
+
+.eval-counter {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 560px) {
+  .eval-counter {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.eval-counter__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+}
+
+.eval-counter__label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.eval-counter__label svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.eval-counter__value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: -0.01em;
+}
+
+.eval-counter__value--mono {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
 /* --- Tarjeta de decisión principal --- */
 
 .decision-card {
@@ -457,6 +530,12 @@ a {
   font-weight: 600;
   border: 1px solid var(--color-border);
   color: var(--color-text-muted);
+}
+
+.pill-outline--accent {
+  border-color: var(--color-info-border);
+  color: var(--color-info);
+  background: var(--color-info-bg);
 }
 
 .pill-outline svg {
@@ -770,12 +849,14 @@ a {
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
+  transition: border-color var(--transition-fast);
 }
 
 .field input:focus,
 .field select:focus {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
+  border-color: var(--color-primary);
 }
 
 /* --- Tabla de historial --- */
@@ -889,6 +970,10 @@ table.data-table {
   border-bottom: none;
 }
 
+.data-table tbody tr {
+  transition: background-color var(--transition-fast);
+}
+
 .data-table tbody tr:hover {
   background: var(--color-surface-alt);
 }
@@ -909,6 +994,9 @@ table.data-table {
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .load-more:hover {

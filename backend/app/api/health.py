@@ -84,6 +84,10 @@ async def system_status(
         "modelo": await _model_status_text(session),
         "deriva": drift_severity_text(drift.overall_severity),
         "ultima_actualizacion": ultima_actualizacion.isoformat() if ultima_actualizacion else None,
+        # Los minutos de cada hora en los que se recalcula la señal. El
+        # frontend los usa para el contador de la próxima evaluación, sin
+        # duplicar el valor de la configuración del backend.
+        "evaluacion_minutos": settings.decision_schedule_minutes_list,
     }
 
 

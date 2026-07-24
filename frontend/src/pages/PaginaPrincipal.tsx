@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { useState } from "react";
 
 import { Card } from "../components/Card";
+import { ContadorEvaluacion } from "../components/ContadorEvaluacion";
 import { EstadoBadge, estadoVisual } from "../components/EstadoBadge";
 import { nivelTono } from "../components/NivelBadge";
 import { ProbabilityBar } from "../components/ProbabilityBar";
@@ -86,6 +87,10 @@ export function PaginaPrincipal() {
                     </>
                   )}
                 </span>
+                <span className="pill-outline">
+                  <IconClock />
+                  {TEXTOS.ultimaEvaluacion}: {new Date(decision.actualizado_en).toLocaleTimeString("es")}
+                </span>
               </p>
 
               <h2 id="pregunta-mercado" className="decision-card__question">
@@ -94,6 +99,22 @@ export function PaginaPrincipal() {
 
               <div className="decision-card__badge-row">
                 <EstadoBadge codigo={decision.resultado.codigo} tamano="lg" />
+                {decision.probabilidad?.estimada_porcentaje !== null &&
+                  decision.probabilidad?.estimada_porcentaje !== undefined && (
+                    <span className="pill-outline pill-outline--accent">
+                      <IconGauge />
+                      {TEXTOS.probabilidadResumenEtiqueta}: {decision.probabilidad.estimada_porcentaje} %
+                    </span>
+                  )}
+                {(decision.probabilidad?.estimada_porcentaje === null ||
+                  decision.probabilidad?.estimada_porcentaje === undefined) &&
+                  decision.probabilidad?.mercado_porcentaje !== null &&
+                  decision.probabilidad?.mercado_porcentaje !== undefined && (
+                    <span className="pill-outline pill-outline--accent">
+                      <IconGauge />
+                      {TEXTOS.probabilidadResumenEtiqueta}: {decision.probabilidad.mercado_porcentaje} %
+                    </span>
+                  )}
               </div>
 
               <p className="decision-card__summary">{decision.resultado.resumen}</p>
@@ -217,6 +238,14 @@ export function PaginaPrincipal() {
           </>
         )}
       </section>
+
+      <Card eyebrow={TEXTOS.proximaEvaluacion} icon={<IconClock />}>
+        <ContadorEvaluacion
+          minutos={estado?.evaluacion_minutos}
+          ultimaEvaluacion={decision?.actualizado_en ?? null}
+        />
+        <p className="metrics-note">{TEXTOS.evaluacionExplicacion}</p>
+      </Card>
 
       <Card eyebrow={TEXTOS.estadoSistema} icon={<IconDatabase />} ariaLabelledBy="estado-sistema-titulo">
         <div className="status-grid">

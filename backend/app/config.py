@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     decision_refresh_seconds: int = Field(default=15, gt=0)
     outcome_resolution_seconds: int = Field(default=120, gt=0)
 
+    # Programación de la evaluación de señales (operación): en producción el
+    # ciclo de decisión NO corre cada `decision_refresh_seconds`, sino solo en
+    # estos minutos de cada hora — una evaluación cada 15 minutos, un minuto
+    # antes del cierre de cada intervalo. La ingesta de datos sigue siendo
+    # continua (para mantener el precio y el estado en vivo); lo que se limita
+    # a estos minutos es la generación de la señal, no la recolección de datos.
+    # `decision_refresh_seconds` se conserva para pruebas y otros modos.
+    decision_schedule_minutes: str = Field(default="14,29,44,59")
+
     # Tareas periódicas (sección 43: "Poder desactivarse por configuración").
     enable_background_jobs: bool = Field(default=True)
     binance_tick_seconds: int = Field(default=5, gt=0)
@@ -90,6 +99,28 @@ class Settings(BaseSettings):
         if value not in allowed:
             raise ValueError(f"APP_ENV debe ser uno de {sorted(allowed)}, recibido: {value!r}")
         return value
+
+    @field_validator("decision_schedule_minutes")
+    @classmethod
+    def _validate_schedule_minutes(cls, value: str) -> str:
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        if not parts:
+            raise ValueError("DECISION_SCHEDULE_MINUTES no puede estar vacío")
+        for part in parts:
+            if not part.isdigit() or not 0 <= int(part) <= 59:
+                raise ValueError(
+                    "DECISION_SCHEDULE_MINUTES: cada minuto debe ser un entero entre 0 y 59, "
+                    f"recibido {part!r}"
+                )
+        return value
+
+    @property
+    def decision_schedule_minutes_list(self) -> list[int]:
+        """Los minutos de `decision_schedule_minutes` como enteros ordenados y
+        sin duplicados — lo que consume el frontend para el contador de la
+        próxima evaluación."""
+
+        return sorted({int(part.strip()) for part in self.decision_schedule_minutes.split(",")})
 
     @property
     def cors_origins_list(self) -> list[str]:

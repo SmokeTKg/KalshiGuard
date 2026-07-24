@@ -6,6 +6,12 @@ bloqueo para evitar duplicación") para que una ejecución lenta no se solape
 con la siguiente. Se puede desactivar por completo con
 `ENABLE_BACKGROUND_JOBS=false`.
 
+Excepción: el ciclo de decisión no usa intervalo sino un disparador `cron`
+(`DECISION_SCHEDULE_MINUTES`, por defecto 14,29,44,59). La recolección de
+datos sigue siendo continua para mantener el precio y el estado en vivo; lo
+que se limita a esos minutos es la generación de la señal, una vez cada 15
+minutos, un minuto antes del cierre de cada intervalo.
+
 `misfire_grace_time` se fija explícitamente a un valor generoso (la mitad del
 intervalo del trabajo). El valor por defecto de APScheduler es de solo 1
 segundo: se comprobó en vivo contra producción que, con varios trabajos
@@ -79,14 +85,22 @@ def build_scheduler(
         coalesce=True,
         misfire_grace_time=grace(settings.binance_candles_refresh_seconds),
     )
+    # El ciclo de decisión (la generación de la señal) NO corre en intervalo
+    # como las tareas de ingesta: corre solo en los minutos configurados de
+    # cada hora (14, 29, 44, 59 por defecto — una vez cada 15 min, un minuto
+    # antes del cierre de cada intervalo). Entre esos minutos no se recalcula
+    # ninguna decisión; el frontend muestra la última emitida y un contador
+    # hasta la próxima. `coalesce=True` + `max_instances=1` garantizan que un
+    # mismo minuto programado nunca dispare dos evaluaciones aunque el proceso
+    # haya estado ocupado (idempotencia frente a un proceso de larga duración).
     scheduler.add_job(
         jobs.run_decision_cycle,
-        "interval",
-        seconds=settings.decision_refresh_seconds,
+        "cron",
+        minute=settings.decision_schedule_minutes,
         id="decision_cycle",
         max_instances=1,
         coalesce=True,
-        misfire_grace_time=grace(settings.decision_refresh_seconds),
+        misfire_grace_time=50,
     )
     scheduler.add_job(
         jobs.run_outcome_resolution,

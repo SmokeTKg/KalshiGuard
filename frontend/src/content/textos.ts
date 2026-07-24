@@ -29,11 +29,19 @@ export const TEXTOS = {
   tituloProbabilidad: "Probabilidad",
   probabilidadEstimadaEtiqueta: "Probabilidad estimada",
   probabilidadMercadoEtiqueta: "Probabilidad del mercado",
+  probabilidadResumenEtiqueta: "Probabilidad",
   intervaloEstimadoEtiqueta: "Intervalo estimado",
   tituloVentaja: "Ventaja",
   tituloRiesgoPrefijo: "Riesgo",
   tituloCalidadPrefijo: "Calidad de datos",
   verPorQue: "Ver por qué",
+
+  // Programación de la evaluación (una señal cada 15 minutos)
+  noDisponible: "No disponible",
+  ultimaEvaluacion: "Última evaluación",
+  proximaEvaluacion: "Próxima evaluación en",
+  evaluacionExplicacion:
+    "La señal se recalcula automáticamente cada 15 minutos, un minuto antes del cierre de cada intervalo. Entre una evaluación y la siguiente se muestra la última decisión emitida.",
 
   // Navegación
   navInicio: "Inicio",
