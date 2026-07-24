@@ -27,6 +27,7 @@ import { useEstadoSistema } from "../hooks/useEstadoSistema";
 import { useResumenBitcoin } from "../hooks/useResumenBitcoin";
 import type { PuntoPrecio } from "../types/bitcoin";
 import { formatearRestante, proximaEvaluacion } from "../utils/evaluacion";
+import { prepararSeriePrecio } from "../utils/grafico";
 
 const TONO_A_ICONO_ESTADO = {
   success: "status-item__icon--ok",
@@ -51,6 +52,13 @@ function formatearVariacion(valor: number | null): string {
   return `${signo}${valor} %`;
 }
 
+function formatearHoraActualizacion(valor: number | string | null): string {
+  if (valor === null) {
+    return TEXTOS.noDisponible;
+  }
+  return new Date(valor).toLocaleTimeString("es");
+}
+
 function formatearTiempoRestante(segundos: number | null): string {
   if (segundos === null || segundos <= 0) {
     return TEXTOS.noDisponible;
@@ -66,7 +74,7 @@ function formatearTiempoRestante(segundos: number | null): string {
 export function PaginaPrincipal() {
   const { data: estado } = useEstadoSistema();
   const { data: decision, isLoading, isError } = useDecisionPresentation();
-  const { data: resumen } = useResumenBitcoin();
+  const { data: resumen, isLoading: resumenCargando, isError: resumenError } = useResumenBitcoin();
   const ticker = useBinanceTickerVivo();
   const [mostrarRazones, setMostrarRazones] = useState(false);
 
@@ -80,13 +88,25 @@ export function PaginaPrincipal() {
   const variacion = ticker.conectado
     ? ticker.variacion24h
     : (resumen?.variacion_24h_porcentaje ?? ticker.variacion24h);
+  const ultimaActualizacionPrecio = ticker.conectado
+    ? ticker.actualizadoEn
+    : (resumen?.actualizado_en ?? null);
+
+  // "En vivo" solo cuando el stream realmente está entregando datos ahora
+  // mismo; si llegó a estarlo y se cortó, se informa explícitamente en vez
+  // de solo apagar en silencio la etiqueta "En vivo".
+  const estadoConexionPrecio = ticker.conectado
+    ? "conectado"
+    : ticker.conectadoAlgunaVez
+      ? "interrumpido"
+      : precioActual !== null
+        ? "respaldo"
+        : "sin-datos";
 
   const puntosGrafico = useMemo<PuntoPrecio[]>(() => {
     const historicos = resumen?.serie_precios ?? [];
-    if (ticker.historialVivo.length === 0) {
-      return historicos;
-    }
-    return [...historicos, ...ticker.historialVivo];
+    const combinados = ticker.historialVivo.length === 0 ? historicos : [...historicos, ...ticker.historialVivo];
+    return prepararSeriePrecio(combinados, Date.now());
   }, [resumen, ticker.historialVivo]);
 
   const proxima = estado?.evaluacion_minutos
@@ -184,14 +204,27 @@ export function PaginaPrincipal() {
                       ₿
                     </span>
                     {TEXTOS.precioActualEtiqueta}
-                    {ticker.conectado && (
+                    {estadoConexionPrecio === "conectado" && (
                       <span className="live-tag" title={TEXTOS.enVivoEtiqueta}>
                         <span className="live-tag__dot" aria-hidden="true" />
                         {TEXTOS.enVivoEtiqueta}
                       </span>
                     )}
+                    {estadoConexionPrecio === "interrumpido" && (
+                      <span className="live-tag live-tag--alerta" title={TEXTOS.conexionInterrumpidaEtiqueta}>
+                        {TEXTOS.conexionInterrumpidaEtiqueta}
+                      </span>
+                    )}
+                    {estadoConexionPrecio === "sin-datos" && (
+                      <span className="live-tag live-tag--alerta" title={TEXTOS.datosNoDisponiblesEtiqueta}>
+                        {TEXTOS.datosNoDisponiblesEtiqueta}
+                      </span>
+                    )}
                   </span>
                   <span className="hero-stat__value">{formatearPrecio(precioActual)}</span>
+                  <span className="hero-stat__sub">
+                    {TEXTOS.actualizadoEtiqueta}: {formatearHoraActualizacion(ultimaActualizacionPrecio)}
+                  </span>
                 </div>
                 <div className="hero-stat">
                   <span className="hero-stat__label">
@@ -222,7 +255,11 @@ export function PaginaPrincipal() {
                 </div>
               </div>
 
-              <MiniChart puntos={puntosGrafico} />
+              <MiniChart
+                puntos={puntosGrafico}
+                cargando={resumenCargando && puntosGrafico.length === 0}
+                error={resumenError && puntosGrafico.length === 0}
+              />
 
               {decision.resultado.lado_favorecido && (
                 <p className="hero-card__favored">

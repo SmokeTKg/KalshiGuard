@@ -750,20 +750,35 @@ select:focus-visible {
   color: var(--color-danger);
 }
 
+.hero-stat__sub {
+  font-size: 11px;
+  color: var(--color-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.live-tag--alerta {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
 /* --- Mini gráfico de precio --- */
 
 .mini-chart {
+  position: relative;
   width: 100%;
   height: 88px;
   margin-bottom: var(--space-5);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .mini-chart__svg {
   width: 100%;
   height: 100%;
   display: block;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  cursor: crosshair;
 }
 
 .mini-chart__svg--success {
@@ -774,16 +789,54 @@ select:focus-visible {
   color: var(--color-danger);
 }
 
+.mini-chart__guia {
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
 .mini-chart--vacio {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
+  height: 88px;
   background: var(--color-surface-alt);
   border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
   color: var(--color-text-faint);
   font-size: 12.5px;
   text-align: center;
   padding: 0 var(--space-4);
+}
+
+.mini-chart__tooltip {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.mini-chart__tooltip strong {
+  font-size: 12.5px;
+  color: var(--color-text);
+}
+
+.mini-chart__tooltip span {
+  color: var(--color-text-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 /* --- Insignias (badges) de estado --- */

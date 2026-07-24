@@ -30,6 +30,11 @@ interface TickerVivo {
   variacion24h: number | null;
   actualizadoEn: number | null;
   conectado: boolean;
+  /** Si esta sesión llegó a recibir al menos un mensaje real del stream.
+   * Permite distinguir "todavía no conectó" (usar el respaldo del backend
+   * en silencio) de "estaba en vivo y se cortó" (mostrar la interrupción
+   * explícitamente en vez de solo desaparecer la etiqueta "En vivo"). */
+  conectadoAlgunaVez: boolean;
   /** Precios recibidos desde que se abrió esta conexión, para extender el
    * gráfico en tiempo real más allá de la última vela ya persistida por el
    * backend. Se acota a `MAX_PUNTOS_VIVOS` para no crecer sin límite en una
@@ -52,6 +57,7 @@ export function useBinanceTickerVivo(): TickerVivo {
     variacion24h: null,
     actualizadoEn: null,
     conectado: false,
+    conectadoAlgunaVez: false,
     historialVivo: [],
   });
   const historialRef = useRef<PuntoPrecio[]>([]);
@@ -103,6 +109,7 @@ export function useBinanceTickerVivo(): TickerVivo {
           variacion24h: Number.isFinite(variacion24h) ? variacion24h : null,
           actualizadoEn: ahora,
           conectado: true,
+          conectadoAlgunaVez: true,
           historialVivo: historialRef.current,
         });
       };
