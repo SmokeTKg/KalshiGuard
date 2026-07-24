@@ -12,7 +12,6 @@ import { useNotificacionesSistema } from "../hooks/useNotificacionesSistema";
 import { useSonidoAlerta } from "../hooks/useSonidoAlerta";
 import { PaginaHistorial } from "../pages/PaginaHistorial";
 import { PaginaPrincipal } from "../pages/PaginaPrincipal";
-import { formatearRestante, proximaEvaluacion } from "../utils/evaluacion";
 
 const queryClient = new QueryClient();
 
@@ -30,14 +29,13 @@ function EstadoEncabezado() {
   }, []);
 
   const conectado = estado?.datos_actualizados ?? false;
-  const minutos = estado?.evaluacion_minutos;
-  const tieneMinutos = minutos && minutos.length > 0;
-  const proxima = tieneMinutos ? proximaEvaluacion(minutos, ahora) : null;
-  const restante = proxima ? formatearRestante(proxima.getTime() - ahora.getTime()) : null;
   const detalleConexion = estado
     ? `${TEXTOS.kalshiConectado}: ${estado.kalshi_conectado ? "Sí" : "No"} · ${TEXTOS.binanceConectado}: ${estado.binance_conectado ? "Sí" : "No"}`
     : undefined;
 
+  // La "próxima evaluación" tiene un único lugar principal: el resumen del
+  // mercado en la página principal (sección 4). El encabezado solo necesita
+  // la hora actual y el estado de conexión combinado, sin repetir el dato.
   return (
     <div className="app-header__status" title={detalleConexion}>
       <span className={`app-header__dot ${conectado ? "app-header__dot--ok" : "app-header__dot--off"}`} />
@@ -45,12 +43,6 @@ function EstadoEncabezado() {
         <IconClock />
         {ahora.toLocaleTimeString("es")}
       </span>
-      {restante && proxima && (
-        <span className="app-header__status-text app-header__status-text--muted">
-          {TEXTOS.proximaEvaluacion} <strong>{restante}</strong> ({TEXTOS.minutoEtiqueta}{" "}
-          {proxima.getMinutes()})
-        </span>
-      )}
     </div>
   );
 }

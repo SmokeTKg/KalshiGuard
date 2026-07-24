@@ -355,12 +355,12 @@ select:focus-visible {
 .page {
   max-width: var(--content-max-width);
   margin: 0 auto;
-  padding: var(--space-5) var(--space-5) var(--space-7);
+  padding: var(--space-6) var(--space-6) var(--space-7);
   width: 100%;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 
 .page-title {
@@ -370,7 +370,7 @@ select:focus-visible {
 .page-section {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-6);
 }
 
 .sr-only {
@@ -643,46 +643,6 @@ select:focus-visible {
   margin-top: var(--space-4);
 }
 
-/* --- Estadísticas clave dentro de la tarjeta principal --- */
-
-.hero-stats {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-3);
-  padding: var(--space-4);
-  margin-bottom: var(--space-5);
-  background: var(--color-surface-alt);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-@media (min-width: 640px) {
-  .hero-stats {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-.hero-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.hero-stat__label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-faint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* --- Indicador de precio en vivo (stream directo de Binance) --- */
 
 @keyframes kg-pulso {
@@ -718,56 +678,90 @@ select:focus-visible {
   animation: kg-pulso 1.4s ease-in-out infinite;
 }
 
-.hero-stat__label svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-}
-
-.hero-stat__glyph {
-  font-weight: 800;
-  font-size: 13px;
-  color: var(--color-warning);
-  flex-shrink: 0;
-}
-
-.hero-stat__value {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hero-stat__value--mono {
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-stat__value--success {
-  color: var(--color-success);
-}
-
-.hero-stat__value--danger {
-  color: var(--color-danger);
-}
-
-.hero-stat__sub {
-  font-size: 11px;
-  color: var(--color-text-faint);
-  font-variant-numeric: tabular-nums;
-}
-
 .live-tag--alerta {
   background: var(--color-warning-bg);
   color: var(--color-warning);
 }
 
-/* --- Datos de Kalshi (GET /kalshi/resumen): cuadrícula compacta de 2/3
-   columnas dentro de su propia tarjeta de métrica, junto a Probabilidad/
-   Riesgo/Calidad — nunca una columna larga. --- */
+/* --- Gráfica + resumen del mercado: fila de dos columnas (62 % / 38 % en
+   escritorio, apilada en tablet/móvil). Ambas tarjetas quedan alineadas por
+   estar en la misma fila de grid con `align-items: start` — cada una mide
+   solo lo que necesita su propio contenido. --- */
+
+.market-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .market-layout {
+    grid-template-columns: 62% 1fr;
+  }
+}
+
+.market-layout__chart,
+.market-layout__panel {
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Tarjeta de datos genérica (etiqueta pequeña + valor completo debajo):
+   usada tanto en el resumen del mercado como en los datos de Kalshi. Nunca
+   trunca con puntos suspensivos — el texto envuelve en vez de cortarse. --- */
+
+.stat-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stat-tile__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-faint);
+  white-space: normal;
+}
+
+.stat-tile__label svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.stat-tile__value {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.stat-tile__value--success {
+  color: var(--color-success);
+}
+
+.stat-tile__value--danger {
+  color: var(--color-danger);
+}
+
+/* --- Datos de Kalshi (GET /kalshi/resumen): cuadrícula horizontal limpia de
+   cuatro columnas en escritorio y dos en móvil — nunca una columna larga. --- */
 
 .kalshi-grid {
   display: grid;
@@ -777,15 +771,8 @@ select:focus-visible {
 
 @media (min-width: 700px) {
   .kalshi-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
-}
-
-.kalshi-grid__item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
 }
 
 /* --- Mini gráfico de precio --- */
@@ -794,14 +781,13 @@ select:focus-visible {
   position: relative;
   width: 100%;
   height: 210px;
-  margin-bottom: var(--space-5);
   border-radius: var(--radius-md);
   overflow: visible;
 }
 
 @media (min-width: 900px) {
   .mini-chart {
-    height: 280px;
+    height: 240px;
   }
 }
 
@@ -850,7 +836,6 @@ select:focus-visible {
   justify-content: center;
   gap: var(--space-2);
   min-height: 210px;
-  margin-bottom: var(--space-5);
   background: var(--color-surface-alt);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -862,7 +847,7 @@ select:focus-visible {
 
 @media (min-width: 900px) {
   .mini-chart--vacio {
-    min-height: 280px;
+    min-height: 240px;
   }
 }
 
@@ -1073,7 +1058,7 @@ select:focus-visible {
 .status-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .status-item {
@@ -1084,6 +1069,15 @@ select:focus-visible {
   border-radius: var(--radius-md);
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
+}
+
+/* El estado del modelo puede llevar un texto más largo que Kalshi/Binance/
+   Datos actualizados — se le permite ocupar el doble de ancho en vez de
+   forzarlo a la misma columna estrecha que los demás indicadores. */
+@media (min-width: 480px) {
+  .status-item--ancho {
+    grid-column: span 2;
+  }
 }
 
 .status-item__icon {

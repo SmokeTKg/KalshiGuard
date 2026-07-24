@@ -26,6 +26,7 @@ import { useDecisionPresentation } from "../hooks/useDecisionPresentation";
 import { useEstadoSistema } from "../hooks/useEstadoSistema";
 import { useResumenBitcoin } from "../hooks/useResumenBitcoin";
 import { useResumenKalshi } from "../hooks/useResumenKalshi";
+import type { ResumenKalshi } from "../types/kalshi";
 import type { PuntoPrecio } from "../types/bitcoin";
 import { formatearRestante, proximaEvaluacion } from "../utils/evaluacion";
 import { prepararSeriePrecio } from "../utils/grafico";
@@ -91,6 +92,22 @@ function formatearNumero(valor: number | null | undefined): string {
   return valor.toLocaleString("es", { maximumFractionDigits: 0 });
 }
 
+function esCeroONulo(valor: number | null | undefined): boolean {
+  return valor === null || valor === undefined || valor === 0;
+}
+
+/** Si el mercado no tiene volumen ni liquidez reales todavía, los campos de
+ * precio son solo el residuo mecánico de un mercado sin operar (p. ej. YES
+ * en 0 y NO en 1 por complementariedad) — no aportan información útil para
+ * decidir. En ese caso se muestra un aviso honesto en vez de una tabla llena
+ * de ceros. */
+function kalshiSinActividad(resumen: ResumenKalshi | undefined): boolean {
+  if (!resumen?.disponible) {
+    return true;
+  }
+  return esCeroONulo(resumen.volumen) && esCeroONulo(resumen.liquidez);
+}
+
 export function PaginaPrincipal() {
   const { data: estado } = useEstadoSistema();
   const { data: decision, isLoading, isError } = useDecisionPresentation();
@@ -143,6 +160,8 @@ export function PaginaPrincipal() {
     ? formatearRestante(proximaEvaluacion(estado.evaluacion_minutos, new Date()).getTime() - Date.now())
     : TEXTOS.noDisponible;
 
+  const sinActividadKalshi = kalshiSinActividad(kalshiResumen);
+
   return (
     <main className="page">
       <h1 className="sr-only">{TEXTOS.nombreApp}</h1>
@@ -177,6 +196,7 @@ export function PaginaPrincipal() {
 
         {decision?.mercado && visualResultado && (
           <>
+            {/* 1. Decisión actual: tarjeta compacta, sin precio ni gráfica. */}
             <article
               className="hero-card"
               style={{ "--accent": `var(--color-${visualResultado.tono})` } as CSSProperties}
@@ -227,70 +247,6 @@ export function PaginaPrincipal() {
 
               <p className="hero-card__summary">{decision.resultado.resumen}</p>
 
-              <div className="hero-stats">
-                <div className="hero-stat">
-                  <span className="hero-stat__label">
-                    <span className="hero-stat__glyph" aria-hidden="true">
-                      ₿
-                    </span>
-                    {TEXTOS.precioActualEtiqueta}
-                    {estadoConexionPrecio === "conectado" && (
-                      <span className="live-tag" title={TEXTOS.enVivoEtiqueta}>
-                        <span className="live-tag__dot" aria-hidden="true" />
-                        {TEXTOS.enVivoEtiqueta}
-                      </span>
-                    )}
-                    {estadoConexionPrecio === "interrumpido" && (
-                      <span className="live-tag live-tag--alerta" title={TEXTOS.conexionInterrumpidaEtiqueta}>
-                        {TEXTOS.conexionInterrumpidaEtiqueta}
-                      </span>
-                    )}
-                    {estadoConexionPrecio === "sin-datos" && (
-                      <span className="live-tag live-tag--alerta" title={TEXTOS.datosNoDisponiblesEtiqueta}>
-                        {TEXTOS.datosNoDisponiblesEtiqueta}
-                      </span>
-                    )}
-                  </span>
-                  <span className="hero-stat__value">{formatearPrecio(precioActual)}</span>
-                  <span className="hero-stat__sub">
-                    {TEXTOS.actualizadoEtiqueta}: {formatearHoraActualizacion(ultimaActualizacionPrecio)}
-                  </span>
-                </div>
-                <div className="hero-stat">
-                  <span className="hero-stat__label">
-                    {variacion !== null && variacion >= 0 ? <IconTrendUp /> : <IconTrendDown />}
-                    {TEXTOS.cambio24hEtiqueta}
-                  </span>
-                  <span
-                    className={`hero-stat__value ${variacion !== null ? (variacion >= 0 ? "hero-stat__value--success" : "hero-stat__value--danger") : ""}`}
-                  >
-                    {formatearVariacion(variacion)}
-                  </span>
-                </div>
-                <div className="hero-stat">
-                  <span className="hero-stat__label">
-                    <IconClock />
-                    {TEXTOS.tiempoRestanteEtiqueta}
-                  </span>
-                  <span className="hero-stat__value">
-                    {formatearTiempoRestante(decision.mercado.tiempo_restante_segundos)}
-                  </span>
-                </div>
-                <div className="hero-stat">
-                  <span className="hero-stat__label">
-                    <IconHistoryClock />
-                    {TEXTOS.proximaEvaluacion}
-                  </span>
-                  <span className="hero-stat__value hero-stat__value--mono">{proxima}</span>
-                </div>
-              </div>
-
-              <MiniChart
-                puntos={puntosGrafico}
-                cargando={resumenCargando && puntosGrafico.length === 0}
-                error={resumenError && puntosGrafico.length === 0}
-              />
-
               {decision.resultado.lado_favorecido && (
                 <p className="hero-card__favored">
                   <strong>
@@ -326,58 +282,105 @@ export function PaginaPrincipal() {
               <p className="risk-notice">{decision.aviso}</p>
             </article>
 
-            <div className="card-grid card-grid--metrics">
-              <Card eyebrow={TEXTOS.tituloDatosKalshi} icon={<IconLayers />} ariaLabelledBy="kalshi-titulo">
-                {kalshiResumen?.disponible ? (
-                  <div className="kalshi-grid">
-                    <div className="kalshi-grid__item">
-                      <span className="metric-label">{TEXTOS.kalshiPrecioYesEtiqueta}</span>
-                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.precio_yes)}</span>
-                    </div>
-                    <div className="kalshi-grid__item">
-                      <span className="metric-label">{TEXTOS.kalshiPrecioNoEtiqueta}</span>
-                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.precio_no)}</span>
-                    </div>
-                    <div className="kalshi-grid__item">
-                      <span className="metric-label">{TEXTOS.kalshiMejorCompraEtiqueta}</span>
-                      <span className="hero-stat__value">
-                        {formatearPrecioKalshi(kalshiResumen.mejor_compra)}
-                      </span>
-                    </div>
-                    <div className="kalshi-grid__item">
-                      <span className="metric-label">{TEXTOS.kalshiMejorVentaEtiqueta}</span>
-                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.mejor_venta)}</span>
-                    </div>
-                    <div className="kalshi-grid__item">
-                      <span className="metric-label">{TEXTOS.kalshiDiferencialEtiqueta}</span>
-                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.diferencial)}</span>
-                    </div>
-                    <div className="kalshi-grid__item">
-                      <span className="metric-label">{TEXTOS.kalshiVolumenEtiqueta}</span>
-                      <span className="hero-stat__value">{formatearNumero(kalshiResumen.volumen)}</span>
-                    </div>
-                    <div className="kalshi-grid__item">
-                      <span className="metric-label">{TEXTOS.kalshiLiquidezEtiqueta}</span>
-                      <span className="hero-stat__value">{formatearPrecioKalshi(kalshiResumen.liquidez)}</span>
-                    </div>
-                    <div className="kalshi-grid__item">
-                      <span className="metric-label">{TEXTOS.actualizadoEtiqueta}</span>
-                      <span className="hero-stat__value hero-stat__value--mono">
-                        {formatearHoraActualizacion(kalshiResumen.actualizado_en ?? null)}
-                      </span>
-                    </div>
-                    <div className="kalshi-grid__item">
-                      <span className="metric-label">{TEXTOS.tiempoRestanteEtiqueta}</span>
-                      <span className="hero-stat__value">
-                        {formatearTiempoRestante(kalshiResumen.tiempo_restante_segundos)}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="card-body-text">{TEXTOS.kalshiSinDatos}</p>
-                )}
+            {/* 2-3. Precio y gráfica en tiempo real, junto al resumen del mercado. */}
+            <div className="market-layout">
+              <Card
+                className="market-layout__chart"
+                eyebrow={TEXTOS.graficoPrecioTitulo}
+                ariaLabelledBy="grafico-titulo"
+              >
+                <MiniChart
+                  puntos={puntosGrafico}
+                  cargando={resumenCargando && puntosGrafico.length === 0}
+                  error={resumenError && puntosGrafico.length === 0}
+                />
               </Card>
 
+              <Card
+                className="market-layout__panel"
+                eyebrow={TEXTOS.panelMercadoEtiqueta}
+                ariaLabelledBy="panel-mercado-titulo"
+              >
+                <div className="stat-tile-grid">
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">
+                      {TEXTOS.precioActualEtiqueta}
+                      {estadoConexionPrecio === "conectado" && (
+                        <span className="live-tag" title={TEXTOS.enVivoEtiqueta}>
+                          <span className="live-tag__dot" aria-hidden="true" />
+                          {TEXTOS.enVivoEtiqueta}
+                        </span>
+                      )}
+                      {estadoConexionPrecio === "interrumpido" && (
+                        <span className="live-tag live-tag--alerta" title={TEXTOS.conexionInterrumpidaEtiqueta}>
+                          {TEXTOS.conexionInterrumpidaEtiqueta}
+                        </span>
+                      )}
+                      {estadoConexionPrecio === "sin-datos" && (
+                        <span className="live-tag live-tag--alerta" title={TEXTOS.datosNoDisponiblesEtiqueta}>
+                          {TEXTOS.datosNoDisponiblesEtiqueta}
+                        </span>
+                      )}
+                    </span>
+                    <span className="stat-tile__value">{formatearPrecio(precioActual)}</span>
+                  </div>
+
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">
+                      {variacion !== null && variacion >= 0 ? <IconTrendUp /> : <IconTrendDown />}
+                      {TEXTOS.cambio24hEtiqueta}
+                    </span>
+                    <span
+                      className={`stat-tile__value ${variacion !== null ? (variacion >= 0 ? "stat-tile__value--success" : "stat-tile__value--danger") : ""}`}
+                    >
+                      {formatearVariacion(variacion)}
+                    </span>
+                  </div>
+
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">{TEXTOS.actualizadoEtiqueta}</span>
+                    <span className="stat-tile__value">{formatearHoraActualizacion(ultimaActualizacionPrecio)}</span>
+                  </div>
+
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">
+                      <IconHistoryClock />
+                      {TEXTOS.proximaEvaluacion}
+                    </span>
+                    <span className="stat-tile__value">{proxima}</span>
+                  </div>
+
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">
+                      <IconClock />
+                      {TEXTOS.tiempoRestanteEtiqueta}
+                    </span>
+                    <span className="stat-tile__value">
+                      {formatearTiempoRestante(decision.mercado.tiempo_restante_segundos)}
+                    </span>
+                  </div>
+
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">
+                      {estado?.binance_conectado ? <IconWifi /> : <IconWifiOff />}
+                      {TEXTOS.binanceConectado}
+                    </span>
+                    <span className="stat-tile__value">{estado?.binance_conectado ? "Sí" : "No"}</span>
+                  </div>
+
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">
+                      {estado?.kalshi_conectado ? <IconWifi /> : <IconWifiOff />}
+                      {TEXTOS.kalshiConectado}
+                    </span>
+                    <span className="stat-tile__value">{estado?.kalshi_conectado ? "Sí" : "No"}</span>
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            {/* 4. Probabilidad, riesgo y calidad: una fila equilibrada. */}
+            <div className="card-grid card-grid--metrics">
               {decision.probabilidad && (
                 <Card
                   eyebrow={TEXTOS.tituloProbabilidad}
@@ -461,10 +464,63 @@ export function PaginaPrincipal() {
                 </Card>
               )}
             </div>
+
+            {/* 5. Datos de Kalshi: solo si aportan información real. */}
+            <Card eyebrow={TEXTOS.tituloDatosKalshi} icon={<IconLayers />} ariaLabelledBy="kalshi-titulo">
+              {sinActividadKalshi ? (
+                <p className="card-body-text">
+                  {TEXTOS.kalshiSinDatos}
+                  {kalshiResumen?.actualizado_en && (
+                    <>
+                      {" "}
+                      {TEXTOS.actualizadoEtiqueta}: {formatearHoraActualizacion(kalshiResumen.actualizado_en)}
+                    </>
+                  )}
+                </p>
+              ) : (
+                <div className="kalshi-grid">
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">{TEXTOS.kalshiPrecioYesEtiqueta}</span>
+                    <span className="stat-tile__value">{formatearPrecioKalshi(kalshiResumen?.precio_yes)}</span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">{TEXTOS.kalshiPrecioNoEtiqueta}</span>
+                    <span className="stat-tile__value">{formatearPrecioKalshi(kalshiResumen?.precio_no)}</span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">{TEXTOS.kalshiMejorCompraEtiqueta}</span>
+                    <span className="stat-tile__value">{formatearPrecioKalshi(kalshiResumen?.mejor_compra)}</span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">{TEXTOS.kalshiMejorVentaEtiqueta}</span>
+                    <span className="stat-tile__value">{formatearPrecioKalshi(kalshiResumen?.mejor_venta)}</span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">{TEXTOS.kalshiDiferencialEtiqueta}</span>
+                    <span className="stat-tile__value">{formatearPrecioKalshi(kalshiResumen?.diferencial)}</span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">{TEXTOS.kalshiVolumenEtiqueta}</span>
+                    <span className="stat-tile__value">{formatearNumero(kalshiResumen?.volumen)}</span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">{TEXTOS.kalshiLiquidezEtiqueta}</span>
+                    <span className="stat-tile__value">{formatearPrecioKalshi(kalshiResumen?.liquidez)}</span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile__label">{TEXTOS.actualizadoEtiqueta}</span>
+                    <span className="stat-tile__value">
+                      {formatearHoraActualizacion(kalshiResumen?.actualizado_en ?? null)}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </Card>
           </>
         )}
       </section>
 
+      {/* 6. Estado del sistema: franja compacta al final. */}
       <Card eyebrow={TEXTOS.estadoSistema} icon={<IconDatabase />} ariaLabelledBy="estado-sistema-titulo">
         <div className="status-grid">
           <div className="status-item">
@@ -504,7 +560,7 @@ export function PaginaPrincipal() {
           </div>
 
           {estado?.deriva && (
-            <div className="status-item">
+            <div className="status-item status-item--ancho">
               <span
                 className={`status-item__icon ${TONO_A_ICONO_ESTADO[nivelDerivaTono(estado.deriva)]}`}
               >

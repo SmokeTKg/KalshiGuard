@@ -42,10 +42,11 @@ export const TEXTOS = {
   datosNoDisponiblesEtiqueta: "Datos no disponibles",
   datosAtrasadosEtiqueta: "Datos atrasados",
   actualizadoEtiqueta: "Actualizado",
+  panelMercadoEtiqueta: "Resumen del mercado",
 
   // Datos de Kalshi (GET /kalshi/resumen)
   tituloDatosKalshi: "Datos de Kalshi",
-  kalshiSinDatos: "Todavía no hay una cotización de Kalshi para este mercado.",
+  kalshiSinDatos: "Datos de mercado de Kalshi no disponibles o sin actividad suficiente.",
   kalshiPrecioYesEtiqueta: "Precio SÍ",
   kalshiPrecioNoEtiqueta: "Precio NO",
   kalshiMejorCompraEtiqueta: "Mejor compra",

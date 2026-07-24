@@ -7,11 +7,20 @@ interface CardProps {
   muted?: boolean;
   ariaLabelledBy?: string;
   as?: "section" | "article";
+  className?: string;
 }
 
-export function Card({ children, eyebrow, icon, muted, ariaLabelledBy, as = "section" }: CardProps) {
+export function Card({
+  children,
+  eyebrow,
+  icon,
+  muted,
+  ariaLabelledBy,
+  as = "section",
+  className,
+}: CardProps) {
   const Tag = as;
-  const clases = ["card", muted ? "card--muted" : ""].filter(Boolean).join(" ");
+  const clases = ["card", muted ? "card--muted" : "", className ?? ""].filter(Boolean).join(" ");
   return (
     <Tag className={clases} aria-labelledby={ariaLabelledBy}>
       {eyebrow && (
