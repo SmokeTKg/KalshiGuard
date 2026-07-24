@@ -34,6 +34,7 @@ export const TEXTOS = {
   graficoSinDatosSuficientes: "Historial de precios insuficiente todavía",
   graficoCargando: "Cargando precios reales…",
   graficoError: "No se pudo cargar el historial de precios.",
+  graficoRangoEtiqueta: "Últimos 15 min",
   horaActualEtiqueta: "Hora actual",
   tiempoRestanteEtiqueta: "Cierra en",
   enVivoEtiqueta: "En vivo",

@@ -2,15 +2,22 @@
  * gráficos ni datos inventados): dibuja la serie ya recortada a una ventana
  * reciente real (`prepararSeriePrecio`, velas persistidas por el backend +
  * stream en vivo de Binance). El eje X se ubica según el INSTANTE REAL de
- * cada punto, no por índice — así un tramo con datos poco frecuentes
- * (velas de 1 minuto) seguido de datos muy frecuentes (ticks en vivo) no
- * distorsiona la forma de la línea ni produce un tramo artificialmente
- * plano. Si todavía no hay al menos 2 puntos reales, se muestra un estado
- * honesto (carga, error o historial insuficiente) en vez de un gráfico
- * vacío o inventado. */
+ * cada punto, no por índice.
+ *
+ * El `viewBox` se recalcula con `ResizeObserver` para que sus unidades
+ * coincidan exactamente con los píxeles CSS reales del contenedor: sin esto,
+ * `preserveAspectRatio="none"` escala X e Y con factores distintos cuando la
+ * proporción del viewBox no coincide con la del contenedor renderizado,
+ * deformando el trazo (grosor de línea desigual, aspecto "dentado") aunque
+ * el SVG en sí siga siendo vectorial. Con el viewBox = tamaño real, la
+ * escala es 1:1 y el trazo se ve nítido a cualquier resolución.
+ *
+ * Si todavía no hay al menos 2 puntos reales, se muestra un estado honesto
+ * (carga, error o historial insuficiente) en vez de un gráfico vacío o
+ * inventado. */
 
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { TEXTOS } from "../content/textos";
 import type { PuntoPrecio } from "../types/bitcoin";
@@ -19,11 +26,10 @@ interface MiniChartProps {
   puntos: PuntoPrecio[];
   cargando?: boolean;
   error?: boolean;
-  ancho?: number;
-  alto?: number;
 }
 
-const PADDING_Y = 6;
+const PADDING_Y = 16;
+const DIMENSIONES_INICIALES = { ancho: 640, alto: 280 };
 
 function formatearPrecioCorto(precio: number): string {
   return precio.toLocaleString("es", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -37,9 +43,39 @@ function formatearHoraPunto(tiempoIso: string): string {
   });
 }
 
-export function MiniChart({ puntos, cargando = false, error = false, ancho = 640, alto = 96 }: MiniChartProps) {
+export function MiniChart({ puntos, cargando = false, error = false }: MiniChartProps) {
   const gradientId = useId();
+  const contenedorRef = useRef<HTMLDivElement>(null);
+  const [dimensiones, setDimensiones] = useState(DIMENSIONES_INICIALES);
   const [indiceHover, setIndiceHover] = useState<number | null>(null);
+
+  useEffect(() => {
+    const contenedor = contenedorRef.current;
+    // jsdom (entorno de pruebas) no implementa ResizeObserver: se queda
+    // honestamente con el tamaño inicial en vez de lanzar una excepción.
+    if (!contenedor || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observador = new ResizeObserver((entradas) => {
+      const entrada = entradas[0];
+      if (!entrada) {
+        return;
+      }
+      const { width, height } = entrada.contentRect;
+      if (width <= 0 || height <= 0) {
+        return;
+      }
+      setDimensiones((anterior) =>
+        Math.abs(anterior.ancho - width) < 1 && Math.abs(anterior.alto - height) < 1
+          ? anterior
+          : { ancho: width, alto: height },
+      );
+    });
+    observador.observe(contenedor);
+    return () => observador.disconnect();
+  }, []);
+
+  const { ancho, alto } = dimensiones;
 
   const trazado = useMemo(() => {
     if (puntos.length < 2) {
@@ -89,7 +125,7 @@ export function MiniChart({ puntos, cargando = false, error = false, ancho = 640
 
   if (error) {
     return (
-      <div className="mini-chart mini-chart--vacio" role="status">
+      <div className="mini-chart mini-chart--vacio" role="status" ref={contenedorRef}>
         <p>{TEXTOS.graficoError}</p>
       </div>
     );
@@ -97,7 +133,7 @@ export function MiniChart({ puntos, cargando = false, error = false, ancho = 640
 
   if (!trazado) {
     return (
-      <div className="mini-chart mini-chart--vacio" role="status">
+      <div className="mini-chart mini-chart--vacio" role="status" ref={contenedorRef}>
         {cargando && <span className="spinner" aria-hidden="true" />}
         <p>{cargando ? TEXTOS.graficoCargando : TEXTOS.graficoSinDatosSuficientes}</p>
       </div>
@@ -129,7 +165,8 @@ export function MiniChart({ puntos, cargando = false, error = false, ancho = 640
   }
 
   return (
-    <div className="mini-chart">
+    <div className="mini-chart" ref={contenedorRef}>
+      <span className="mini-chart__rango">{TEXTOS.graficoRangoEtiqueta}</span>
       <svg
         className={`mini-chart__svg mini-chart__svg--${tono}`}
         viewBox={`0 0 ${ancho} ${alto}`}
@@ -150,7 +187,7 @@ export function MiniChart({ puntos, cargando = false, error = false, ancho = 640
           points={trazado.lineaPuntos}
           fill="none"
           stroke="currentColor"
-          strokeWidth={2}
+          strokeWidth={2.25}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

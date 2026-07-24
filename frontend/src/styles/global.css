@@ -489,12 +489,16 @@ select:focus-visible {
   }
 }
 
-/* Fila de tarjetas de métrica (Probabilidad/Riesgo/Calidad/Ventaja): se
+/* Fila de tarjetas de métrica (Kalshi/Probabilidad/Riesgo/Calidad/Ventaja): se
    ajusta automáticamente a 2, 3 o 4 columnas según el ancho disponible y
    cuántas tarjetas existan (Ventaja es condicional), sin dejar una tarjeta
-   solitaria estirada a todo el ancho. */
+   solitaria estirada a todo el ancho. `align-items: start` en vez del
+   `stretch` implícito de grid: la tarjeta de Kalshi (varios campos) no debe
+   forzar a Riesgo/Calidad (un par de líneas de texto) a estirarse hasta su
+   misma altura con espacio vacío debajo. */
 .card-grid--metrics {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  align-items: start;
 }
 
 .card__eyebrow {
@@ -767,7 +771,12 @@ select:focus-visible {
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--space-4);
-  align-items: stretch;
+  /* `start`, no `stretch`: el panel lateral no debe estirarse a la altura
+     fija de la gráfica si su propio contenido (6 datos) mide menos —
+     eso es exactamente el espacio vacío que se busca eliminar. Ambos
+     quedan en un rango de altura similar por diseño (ver `.panel-stats`),
+     no porque el grid los fuerce a igualarse. */
+  align-items: start;
 }
 
 @media (min-width: 900px) {
@@ -785,7 +794,7 @@ select:focus-visible {
 .panel-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-5) var(--space-4);
 }
 
 .panel-stats__item {
@@ -839,8 +848,14 @@ select:focus-visible {
 
 .kalshi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   gap: var(--space-4);
+}
+
+@media (min-width: 700px) {
+  .kalshi-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .kalshi-grid__item {
@@ -887,6 +902,22 @@ select:focus-visible {
   stroke: var(--color-border-strong);
   stroke-width: 1;
   stroke-dasharray: 3 3;
+}
+
+.mini-chart__rango {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-text-faint);
+  background: var(--color-surface);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .mini-chart--vacio {
