@@ -1,34 +1,40 @@
 /** Página de Inicio.
  *
- * Orden de lectura: decisión -> mercado en tiempo real -> evaluación ->
- * datos de Kalshi -> estado del sistema. Cada dato tiene un único lugar
- * principal; esta página solo compone datos que los hooks ya trajeron del
- * backend, sin calcular ninguna señal.
+ * Responde, en una sola pantalla y sin ruido: ¿SUBE, BAJA o NO OPERAR?,
+ * ¿con cuánta confianza?, ¿a qué precio está Bitcoin y desde cuándo?,
+ * ¿cuándo es la próxima evaluación?, ¿cuánto riesgo hay? y ¿los datos son
+ * fiables?
+ *
+ * Todo lo demás — identificador y título original del mercado, motor activo,
+ * estado del aprendizaje, motivos completos, ventaja, intervalo y estado de
+ * cada fuente — existe, pero vive en "Ver detalles".
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { FranjaSistema } from "../components/FranjaSistema";
-import { GraficaPrecio } from "../components/GraficaPrecio";
+import { FranjaKalshi, kalshiSinActividad } from "../components/FranjaKalshi";
+import { FranjaMercado } from "../components/FranjaMercado";
 import { PanelDetalles, type FilaDetalle } from "../components/PanelDetalles";
-import { PanelKalshi } from "../components/PanelKalshi";
-import { ResumenMercado } from "../components/ResumenMercado";
 import { TarjetaDecision } from "../components/TarjetaDecision";
 import { TarjetasEvaluacion } from "../components/TarjetasEvaluacion";
-import { IconAlerta, IconGrafica, IconProhibido } from "../components/icons";
-import { Pildora, Tarjeta, type EstadoFlujo } from "../components/ui";
+import { IconAlerta, IconProhibido } from "../components/icons";
+import { Tarjeta, type EstadoFlujo } from "../components/ui";
 import { TEXTOS } from "../content/textos";
 import { useBinanceTickerVivo } from "../hooks/useBinanceTickerVivo";
 import { useDecisionPresentation } from "../hooks/useDecisionPresentation";
 import { useEstadoSistema } from "../hooks/useEstadoSistema";
 import { useResumenBitcoin } from "../hooks/useResumenBitcoin";
 import { useResumenKalshi } from "../hooks/useResumenKalshi";
-import type { PuntoPrecio } from "../types/bitcoin";
-import { formatearHora, formatearPorcentaje, formatearPrecio } from "../utils/formato";
-import { prepararSerie } from "../utils/grafico";
+import {
+  formatearDuracion,
+  formatearHora,
+  formatearNumero,
+  formatearPorcentaje,
+  formatearPrecioContrato,
+} from "../utils/formato";
 
-/** Un precio deja de considerarse "en vivo" si el último tick real tiene más
- * de este tiempo. Evita que la etiqueta "En vivo" acompañe a un dato viejo. */
+/** Pasado este tiempo sin un tick nuevo, el precio deja de anunciarse como
+ * "En vivo": un dato viejo nunca debe presentarse como si fuera actual. */
 const UMBRAL_ATRASADO_MS = 15_000;
 
 interface InicioProps {
@@ -40,40 +46,31 @@ interface InicioProps {
 export function Inicio({ proximaEvaluacion }: InicioProps) {
   const { data: estado } = useEstadoSistema();
   const { data: decision, isLoading, isError } = useDecisionPresentation();
-  const { data: resumen, isLoading: cargandoPrecios, isError: errorPrecios } = useResumenBitcoin();
+  const { data: resumen } = useResumenBitcoin();
   const { data: kalshi } = useResumenKalshi(decision?.mercado?.id);
   const ticker = useBinanceTickerVivo();
   const [detallesAbiertos, setDetallesAbiertos] = useState(false);
 
-  // Reloj de un segundo: solo para decidir si el último tick ya es viejo.
+  // Reloj de un segundo: mantiene vivos la edad del último tick y la cuenta
+  // atrás hasta el cierre, ambos derivados de marcas de tiempo reales.
   const [ahora, setAhora] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setAhora(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  // La serie se recalcula solo cuando llegan datos nuevos (no cada segundo).
-  const serie = useMemo(() => {
-    const historicos: PuntoPrecio[] = resumen?.serie_precios ?? [];
-    const combinados =
-      ticker.historialVivo.length === 0 ? historicos : [...historicos, ...ticker.historialVivo];
-    return prepararSerie(combinados, Date.now());
-  }, [resumen, ticker.historialVivo]);
-
-  const ultimo = serie.length > 0 ? serie[serie.length - 1] : undefined;
-  const primero = serie.length > 0 ? serie[0] : undefined;
-
-  // El precio grande es el último punto real de la gráfica cuando existe, así
-  // que ambos no pueden discrepar nunca.
-  const precio = ultimo?.valor ?? ticker.precio ?? resumen?.precio_actual ?? null;
-  const actualizadoEn = ultimo
-    ? ultimo.tiempo * 1000
-    : (ticker.actualizadoEn ?? resumen?.actualizado_en ?? null);
+  // El precio es el último tick real del WebSocket. Si aún no abrió o se
+  // cortó, se cae al último valor real que ya tenía el backend — nunca a un
+  // dato inventado.
+  const precio = ticker.precio ?? resumen?.precio_actual ?? null;
+  const actualizadoEn =
+    ticker.actualizadoEn ??
+    (resumen?.actualizado_en ? new Date(resumen.actualizado_en).getTime() : null);
   const variacion = ticker.conectado
     ? ticker.variacion24h
     : (resumen?.variacion_24h_porcentaje ?? ticker.variacion24h);
 
-  const edadMs = actualizadoEn === null ? null : ahora - new Date(actualizadoEn).getTime();
+  const edadMs = actualizadoEn === null ? null : ahora - actualizadoEn;
   const estadoFlujo: EstadoFlujo =
     precio === null
       ? "sin-datos"
@@ -85,39 +82,13 @@ export function Inicio({ proximaEvaluacion }: InicioProps) {
           ? "interrumpido"
           : "atrasado";
 
-  const filasDetalle: FilaDetalle[] = decision
-    ? [
-        { clave: TEXTOS.detalleTituloOriginal, valor: decision.mercado.pregunta },
-        { clave: TEXTOS.detalleIdentificador, valor: decision.mercado.id, mono: true },
-        { clave: TEXTOS.detalleMomento, valor: formatearHora(decision.actualizado_en) },
-        { clave: TEXTOS.columnaDecision, valor: decision.resultado.codigo },
-        {
-          clave: TEXTOS.detalleProbabilidadEstimada,
-          valor: formatearPorcentaje(decision.probabilidad?.estimada_porcentaje ?? null),
-        },
-        {
-          clave: TEXTOS.probabilidadMercado,
-          valor: formatearPorcentaje(decision.probabilidad?.mercado_porcentaje ?? null),
-        },
-        { clave: TEXTOS.riesgo, valor: decision.riesgo.nivel },
-        { clave: TEXTOS.calidadDatos, valor: decision.calidad_datos.nivel },
-        { clave: TEXTOS.motor, valor: decision.motor_origen },
-        { clave: TEXTOS.aprendizaje, valor: decision.aprendizaje_estado },
-        {
-          clave: TEXTOS.detalleMotivos,
-          valor:
-            decision.razones.length > 0 ? (
-              <ul style={{ margin: 0, paddingLeft: "1.1em" }}>
-                {decision.razones.map((razon) => (
-                  <li key={razon}>{razon}</li>
-                ))}
-              </ul>
-            ) : (
-              TEXTOS.noDisponible
-            ),
-        },
-      ]
-    : [];
+  // El cierre se recalcula cada segundo desde la marca real del mercado, no
+  // desde el valor congelado en la última evaluación.
+  const cierraEnSegundos = decision?.mercado?.cierre
+    ? Math.max(0, Math.floor((new Date(decision.mercado.cierre).getTime() - ahora) / 1000))
+    : (decision?.mercado?.tiempo_restante_segundos ?? null);
+
+  const mostrarKalshi = !kalshiSinActividad(kalshi);
 
   return (
     <main className="contenedor pagina">
@@ -155,58 +126,126 @@ export function Inicio({ proximaEvaluacion }: InicioProps) {
             onVerDetalles={() => setDetallesAbiertos(true)}
           />
 
-          <section className="mercado" aria-label={TEXTOS.precioBitcoin}>
-            <Tarjeta
-              titulo={TEXTOS.precioBitcoin}
-              icono={<IconGrafica />}
-              tituloId="titulo-grafica"
-              accion={<Pildora>{TEXTOS.ultimos15Minutos}</Pildora>}
-            >
-              <p className="grafica__precio">
-                <span className="grafica__precio-valor">{formatearPrecio(precio)}</span>
-              </p>
-              <GraficaPrecio
-                puntos={serie}
-                cargando={cargandoPrecios}
-                error={errorPrecios && serie.length === 0}
-                subiendo={(ultimo?.valor ?? 0) >= (primero?.valor ?? 0)}
-              />
-            </Tarjeta>
-
-            <ResumenMercado
-              precio={precio}
-              estadoFlujo={estadoFlujo}
-              variacion24h={variacion}
-              actualizadoEn={actualizadoEn}
-              proximaEvaluacion={proximaEvaluacion}
-              cierraEnSegundos={decision.mercado.tiempo_restante_segundos}
-              binanceConectado={estado?.binance_conectado ?? false}
-              kalshiConectado={estado?.kalshi_conectado ?? false}
-            />
-          </section>
+          <FranjaMercado
+            precio={precio}
+            estadoFlujo={estadoFlujo}
+            variacion24h={variacion}
+            actualizadoEn={actualizadoEn}
+            edadMs={edadMs}
+            cierraEnSegundos={cierraEnSegundos}
+          />
 
           <TarjetasEvaluacion decision={decision} />
 
-          <PanelKalshi resumen={kalshi} />
+          {mostrarKalshi && kalshi && <FranjaKalshi resumen={kalshi} />}
         </>
       )}
-
-      <FranjaSistema
-        binanceConectado={estado?.binance_conectado ?? false}
-        kalshiConectado={estado?.kalshi_conectado ?? false}
-        datosActualizados={estado?.datos_actualizados ?? false}
-        motor={decision?.motor_origen ?? TEXTOS.noDisponible}
-      />
-
-      <p className="evaluacion__nota">{TEXTOS.avisoRiesgo}</p>
 
       {detallesAbiertos && decision && (
         <PanelDetalles
           titulo={TEXTOS.detalleEvaluacion}
-          filas={filasDetalle}
+          filas={filasDetalle({ decision, kalshi, estado, cierraEnSegundos, actualizadoEn })}
           onCerrar={() => setDetallesAbiertos(false)}
         />
       )}
     </main>
   );
+}
+
+type ParametrosDetalle = {
+  decision: NonNullable<ReturnType<typeof useDecisionPresentation>["data"]>;
+  kalshi: ReturnType<typeof useResumenKalshi>["data"];
+  estado: ReturnType<typeof useEstadoSistema>["data"];
+  cierraEnSegundos: number | null;
+  actualizadoEn: number | null;
+};
+
+/** Toda la información secundaria en un solo sitio, para que la pantalla
+ * principal no tenga que cargar con ella. */
+function filasDetalle({
+  decision,
+  kalshi,
+  estado,
+  cierraEnSegundos,
+  actualizadoEn,
+}: ParametrosDetalle): FilaDetalle[] {
+  const filas: FilaDetalle[] = [
+    { clave: TEXTOS.detalleTituloOriginal, valor: decision.mercado.pregunta },
+    { clave: TEXTOS.detalleIdentificador, valor: decision.mercado.id, mono: true },
+    { clave: TEXTOS.estadoMercado, valor: decision.mercado.estado },
+    { clave: TEXTOS.cierreMercado, valor: formatearDuracion(cierraEnSegundos) },
+    { clave: TEXTOS.motorActivo, valor: decision.motor_origen },
+    { clave: TEXTOS.aprendizaje, valor: decision.aprendizaje_estado },
+    {
+      clave: TEXTOS.detalleProbabilidadEstimada,
+      valor: formatearPorcentaje(decision.probabilidad?.estimada_porcentaje ?? null),
+    },
+    {
+      clave: TEXTOS.probabilidadMercado,
+      valor: formatearPorcentaje(decision.probabilidad?.mercado_porcentaje ?? null),
+    },
+  ];
+
+  if (decision.probabilidad?.intervalo_texto) {
+    filas.push({ clave: TEXTOS.intervaloEstimado, valor: decision.probabilidad.intervalo_texto });
+  }
+
+  if (decision.ventaja) {
+    filas.push({
+      clave: TEXTOS.ventaja,
+      valor: `${decision.ventaja.puntos} ${TEXTOS.ventajaPuntos} ${
+        decision.ventaja.puntos >= 0 ? TEXTOS.ventajaFavorable : TEXTOS.ventajaDesfavorable
+      }`,
+    });
+  }
+
+  filas.push(
+    { clave: TEXTOS.riesgo, valor: `${decision.riesgo.nivel} — ${decision.riesgo.texto}` },
+    {
+      clave: TEXTOS.calidadDatos,
+      valor: `${decision.calidad_datos.nivel} — ${decision.calidad_datos.texto}`,
+    },
+    {
+      clave: TEXTOS.detalleMotivos,
+      valor:
+        decision.razones.length > 0 ? (
+          <ul className="panel__motivos">
+            {decision.razones.map((razon) => (
+              <li key={razon}>{razon}</li>
+            ))}
+          </ul>
+        ) : (
+          TEXTOS.noDisponible
+        ),
+    },
+  );
+
+  // Estado de cada fuente: aquí, no ocupando una sección propia en Inicio.
+  filas.push(
+    {
+      clave: TEXTOS.binance,
+      valor: `${estado?.binance_conectado ? TEXTOS.conectado : TEXTOS.desconectado} · ${TEXTOS.ultimaActualizacion}: ${formatearHora(actualizadoEn)}`,
+    },
+    {
+      clave: TEXTOS.kalshi,
+      valor: `${estado?.kalshi_conectado ? TEXTOS.conectado : TEXTOS.desconectado} · ${TEXTOS.ultimaActualizacion}: ${formatearHora(kalshi?.actualizado_en ?? null)}`,
+    },
+    {
+      clave: TEXTOS.datosActualizados,
+      valor: estado?.datos_actualizados ? TEXTOS.si : TEXTOS.no,
+    },
+  );
+
+  // Los precios de Kalshi solo aparecen aquí cuando la franja de Inicio no
+  // los mostró (sin actividad); si ya están arriba, no se repiten.
+  if (kalshiSinActividad(kalshi)) {
+    filas.push({ clave: TEXTOS.datosKalshi, valor: TEXTOS.kalshiSinActividad });
+  } else if (kalshi) {
+    filas.push(
+      { clave: TEXTOS.volumen, valor: formatearNumero(kalshi.volumen) },
+      { clave: TEXTOS.liquidez, valor: formatearPrecioContrato(kalshi.liquidez) },
+    );
+  }
+
+  return filas;
 }

@@ -52,14 +52,14 @@ export function TarjetasEvaluacion({ decision }: { decision: DecisionPresentacio
       </Tarjeta>
 
       <Tarjeta titulo={TEXTOS.riesgo} icono={<IconAlerta />} tituloId="titulo-riesgo">
-        <p className="evaluacion__valor">
+        <p className="evaluacion__nivel">
           <Insignia tono={tonoNivel(riesgo.nivel)}>{riesgo.nivel}</Insignia>
         </p>
         <p className="evaluacion__nota">{riesgo.texto}</p>
       </Tarjeta>
 
       <Tarjeta titulo={TEXTOS.calidadDatos} icono={<IconBase />} tituloId="titulo-calidad">
-        <p className="evaluacion__valor">
+        <p className="evaluacion__nivel">
           <Insignia tono={tonoNivel(calidad.nivel)}>{calidad.nivel}</Insignia>
         </p>
         <p className="evaluacion__nota">{calidad.texto}</p>

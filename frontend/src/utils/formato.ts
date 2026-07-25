@@ -86,6 +86,25 @@ export function formatearFechaHora(valor: string | number | null | undefined): s
   });
 }
 
+/** Antigüedad de un dato ("hace 2 s"), para que la frescura se vea de un
+ * vistazo junto a la hora exacta. Devuelve `null` cuando no hay una marca de
+ * tiempo real de la que derivarla — el llamador simplemente no muestra nada,
+ * en vez de inventar una edad. */
+export function formatearEdad(milisegundos: number | null | undefined): string | null {
+  if (milisegundos === null || milisegundos === undefined) {
+    return null;
+  }
+  const segundos = Math.max(0, Math.floor(milisegundos / 1000));
+  if (segundos < 60) {
+    return `hace ${segundos} s`;
+  }
+  const minutos = Math.floor(segundos / 60);
+  if (minutos < 60) {
+    return `hace ${minutos} min`;
+  }
+  return `hace ${Math.floor(minutos / 60)} h`;
+}
+
 /** Duración legible a partir de segundos restantes. `null`/0/negativo se
  * consideran "no disponible": un contador en cero no aporta información. */
 export function formatearDuracion(segundos: number | null | undefined): string {

@@ -97,18 +97,18 @@ describe("Inicio", () => {
     vi.unstubAllGlobals();
   });
 
-  it("muestra la decisión operativa del motor, no el estado del aprendizaje", async () => {
+  it("muestra la decisión operativa y deja fuera motor y aprendizaje", async () => {
     stubFetch(decision());
-    renderizar();
+    const { container } = renderizar();
 
-    // La decisión real domina; "Validación en curso" solo puede aparecer como
-    // información secundaria del aprendizaje.
     expect(await screen.findAllByText("NO OPERAR")).not.toHaveLength(0);
-    // "Motor inicial" aparece a propósito en dos sitios: el pie de la tarjeta
-    // de decisión y la franja de estado del sistema.
-    expect(screen.getAllByText("Motor inicial").length).toBeGreaterThan(0);
-    expect(screen.getByText("Validación en curso")).toBeInTheDocument();
+    // Nunca como decisión principal.
     expect(screen.queryByText("VALIDACIÓN EN CURSO")).not.toBeInTheDocument();
+    // El motor y el estado del aprendizaje son información secundaria: viven
+    // en "Ver detalles", no en la pantalla principal.
+    const texto = container.textContent ?? "";
+    expect(texto).not.toContain("Motor inicial");
+    expect(texto).not.toContain("Validación en curso");
   });
 
   it("no muestra el título interno de Kalshi ni su identificador en la vista principal", async () => {
@@ -128,19 +128,35 @@ describe("Inicio", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Ver detalles/i }));
 
-    expect(await screen.findByText("Bitcoin price range on Jul 24, 2026?")).toBeInTheDocument();
-    expect(screen.getByText("KXBTC-26JUL2417-T74499.99")).toBeInTheDocument();
+    const panel = await screen.findByRole("dialog");
+    expect(panel).toHaveTextContent("Bitcoin price range on Jul 24, 2026?");
+    expect(panel).toHaveTextContent("KXBTC-26JUL2417-T74499.99");
+    // Motor, aprendizaje y ventaja se movieron aquí desde la pantalla principal.
+    expect(panel).toHaveTextContent("Motor inicial");
+    expect(panel).toHaveTextContent("Validación en curso");
+    expect(panel).toHaveTextContent("en contra de operar");
   });
 
-  it("sustituye los datos de Kalshi sin actividad por un aviso, no por una rejilla de ceros", async () => {
+  it("oculta por completo la sección de Kalshi cuando no hay actividad", async () => {
     stubFetch(decision());
-    renderizar();
+    const { container } = renderizar();
     await screen.findAllByText("NO OPERAR");
 
-    expect(
-      screen.getByText(/Datos de mercado de Kalshi no disponibles o sin actividad suficiente/i),
-    ).toBeInTheDocument();
+    // Ni la rejilla de ceros ni una tarjeta que solo diga que no hay datos:
+    // la ausencia de la sección ya evita el ruido visual.
     expect(screen.queryByText("Precio SÍ")).not.toBeInTheDocument();
+    expect(container.querySelector(".franja--kalshi")).toBeNull();
+    expect(container.textContent ?? "").not.toContain("Sin actividad suficiente");
+  });
+
+  it("no reserva ningún espacio para la gráfica eliminada", async () => {
+    stubFetch(decision());
+    const { container } = renderizar();
+    await screen.findAllByText("NO OPERAR");
+
+    expect(container.querySelector(".grafica__lienzo")).toBeNull();
+    expect(container.querySelector("canvas")).toBeNull();
+    expect(container.textContent ?? "").not.toContain("Últimos 15 minutos");
   });
 
   it("muestra 'No disponible' en vez de un 0 % inventado cuando no hay probabilidad", async () => {

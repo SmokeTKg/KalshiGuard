@@ -45,22 +45,15 @@ export const TEXTOS = {
   avisoRiesgo:
     "Esta herramienta ofrece análisis probabilístico. No garantiza resultados y no ejecuta operaciones.",
 
-  // --- Gráfica y precio ---
+  // --- Franja de mercado en tiempo real ---
   precioBitcoin: "Precio de Bitcoin",
-  ultimos15Minutos: "Últimos 15 minutos",
+  fuenteBinance: "Binance",
   enVivo: "En vivo",
   datosAtrasados: "Datos atrasados",
   conexionInterrumpida: "Conexión interrumpida",
-  graficaCargando: "Cargando precios reales…",
-  graficaSinDatos: "Todavía no hay suficiente historial de precios.",
-  graficaError: "No se pudo cargar el historial de precios.",
-
-  // --- Resumen del mercado ---
-  resumenMercado: "Resumen del mercado",
-  precioActual: "Precio actual",
   cambio24h: "Cambio 24 h",
   ultimaActualizacion: "Última actualización",
-  cierraEn: "Cierra en",
+  cierreMercado: "Cierre del mercado",
   binance: "Binance",
   kalshi: "Kalshi",
   conectado: "Conectado",
@@ -78,7 +71,7 @@ export const TEXTOS = {
 
   // --- Kalshi ---
   datosKalshi: "Datos de Kalshi",
-  kalshiSinActividad: "Datos de mercado de Kalshi no disponibles o sin actividad suficiente.",
+  kalshiSinActividad: "Sin actividad suficiente en el mercado de Kalshi.",
   precioSi: "Precio SÍ",
   precioNo: "Precio NO",
   mejorCompra: "Mejor compra",
@@ -87,8 +80,7 @@ export const TEXTOS = {
   volumen: "Volumen",
   liquidez: "Liquidez",
 
-  // --- Estado del sistema ---
-  estadoSistema: "Estado del sistema",
+  // --- Estado de las fuentes (solo dentro de "Ver detalles") ---
   datosActualizados: "Datos actualizados",
   motorActivo: "Motor activo",
   si: "Sí",
