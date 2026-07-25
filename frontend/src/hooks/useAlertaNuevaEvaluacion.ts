@@ -14,7 +14,7 @@
  * sin disparar nada — no es una evaluación nueva desde la perspectiva del
  * usuario, es simplemente el estado con el que abrió la aplicación. */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { DecisionPresentacion } from "../types/presentacion";
 import { claveEvaluacion, esMinutoDeEvaluacionEsperado, esSenalOperable } from "../utils/alertas";
@@ -105,5 +105,10 @@ export function useAlertaNuevaEvaluacion({
     }
   }, [decision, minutosEsperados, reproducirSonido, notificar, permisoNotificaciones]);
 
-  return { alerta, cerrarAlerta: () => setAlerta(null) };
+  // Estable entre renders: quien consume la alerta (la capa de avisos) la
+  // limpia dentro de un efecto, y una función nueva en cada render volvería
+  // a disparar ese efecto sin fin.
+  const cerrarAlerta = useCallback(() => setAlerta(null), []);
+
+  return { alerta, cerrarAlerta };
 }

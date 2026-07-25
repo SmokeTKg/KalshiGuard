@@ -1,51 +1,75 @@
-/** Prepara la serie combinada (velas del backend + stream en vivo de Binance)
- * para el gráfico de precio: la recorta a una ventana reciente real (por
- * defecto, los últimos 15 minutos pedidos), la ordena por instante real y
- * descarta duplicados exactos — nunca inventa ni interpola puntos. Sin esto,
- * mezclar velas de 1 minuto con ticks de Binance (mucho más frecuentes) y
- * graficarlos por índice en vez de por tiempo real distorsiona la forma de
- * la línea. */
+/** Prepara la serie que se dibuja en la gráfica de precio.
+ *
+ * El precio principal de la interfaz se actualiza con CADA tick real. La
+ * gráfica, en cambio, no dibuja un vértice por tick: eso produce ruido visual
+ * y una línea desordenada. Aquí los ticks reales se agrupan en intervalos
+ * cortos y de cada intervalo se conserva el ÚLTIMO precio realmente recibido.
+ *
+ * La agrupación solo reduce ruido — nunca cambia el significado de los datos:
+ *
+ * - No se interpola ningún punto.
+ * - No se inventa movimiento.
+ * - No se suavizan ni promedian precios (un promedio sería un precio que
+ *   nunca existió; el último del intervalo sí ocurrió de verdad).
+ * - El instante de cada punto es el del intervalo real al que pertenece.
+ * - El último punto de la serie es el último precio real recibido, así que
+ *   coincide siempre con el precio grande que muestra la interfaz.
+ */
 
 import type { PuntoPrecio } from "../types/bitcoin";
 
-const VENTANA_MS_POR_DEFECTO = 15 * 60 * 1000;
-const MAX_PUNTOS_POR_DEFECTO = 300;
+/** Segundos por intervalo de agrupación. Dentro del rango 2-5 s pedido:
+ * suficiente para eliminar el ruido de varios ticks por segundo sin perder
+ * ningún movimiento real perceptible en una ventana de 15 minutos. */
+export const INTERVALO_SEGUNDOS = 3;
 
-export function prepararSeriePrecio(
+export const VENTANA_SEGUNDOS = 15 * 60;
+
+/** Tope de vértices dibujados. Con intervalos de 3 s, 15 minutos caben en
+ * 300 puntos; el margen extra evita recortar la ventana por redondeos. */
+export const MAX_PUNTOS = 320;
+
+/** Punto listo para la librería de gráficas: tiempo en segundos UTC. */
+export interface PuntoSerie {
+  tiempo: number;
+  valor: number;
+}
+
+export function prepararSerie(
   puntos: PuntoPrecio[],
-  ahora: number,
-  ventanaMs: number = VENTANA_MS_POR_DEFECTO,
-  maxPuntos: number = MAX_PUNTOS_POR_DEFECTO,
-): PuntoPrecio[] {
-  const limite = ahora - ventanaMs;
+  ahoraMs: number,
+  ventanaSegundos: number = VENTANA_SEGUNDOS,
+  intervaloSegundos: number = INTERVALO_SEGUNDOS,
+  maxPuntos: number = MAX_PUNTOS,
+): PuntoSerie[] {
+  const limiteSegundos = Math.floor(ahoraMs / 1000) - ventanaSegundos;
 
-  const ordenados = puntos
-    .map((punto) => ({ punto, instante: new Date(punto.tiempo).getTime() }))
-    .filter(({ instante }) => Number.isFinite(instante) && instante >= limite)
-    .sort((a, b) => a.instante - b.instante);
+  // Último precio real observado dentro de cada intervalo. Se recorre
+  // guardando también el instante exacto para saber cuál es "el último"
+  // cuando llegan varios ticks al mismo intervalo en cualquier orden.
+  const porIntervalo = new Map<number, { instante: number; precio: number }>();
 
-  const sinDuplicados: { punto: PuntoPrecio; instante: number }[] = [];
-  for (const actual of ordenados) {
-    const anterior = sinDuplicados[sinDuplicados.length - 1];
-    if (anterior && anterior.instante === actual.instante) {
-      sinDuplicados[sinDuplicados.length - 1] = actual;
-    } else {
-      sinDuplicados.push(actual);
+  for (const punto of puntos) {
+    const instante = new Date(punto.tiempo).getTime();
+    if (!Number.isFinite(instante) || !Number.isFinite(punto.precio)) {
+      continue;
+    }
+    const segundos = Math.floor(instante / 1000);
+    if (segundos < limiteSegundos) {
+      continue;
+    }
+    const intervalo = Math.floor(segundos / intervaloSegundos) * intervaloSegundos;
+    const previo = porIntervalo.get(intervalo);
+    if (previo === undefined || instante >= previo.instante) {
+      porIntervalo.set(intervalo, { instante, precio: punto.precio });
     }
   }
 
-  if (sinDuplicados.length <= maxPuntos || maxPuntos < 2) {
-    return sinDuplicados.map((item) => item.punto);
-  }
+  const serie = [...porIntervalo.entries()]
+    .map(([tiempo, { precio }]) => ({ tiempo, valor: precio }))
+    .sort((a, b) => a.tiempo - b.tiempo);
 
-  const paso = (sinDuplicados.length - 1) / (maxPuntos - 1);
-  const muestreados: PuntoPrecio[] = [];
-  for (let i = 0; i < maxPuntos; i += 1) {
-    const indice = Math.round(i * paso);
-    const item = sinDuplicados[indice];
-    if (item) {
-      muestreados.push(item.punto);
-    }
-  }
-  return muestreados;
+  // Si sobran puntos se descartan los MÁS ANTIGUOS: la ventana móvil siempre
+  // termina en el presente, nunca se recorta el extremo derecho.
+  return serie.length > maxPuntos ? serie.slice(serie.length - maxPuntos) : serie;
 }

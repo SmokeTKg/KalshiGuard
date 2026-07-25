@@ -13,6 +13,10 @@ export interface DecisionHistorialItem {
   resultado_oficial: string | null;
   estado: string;
   modelo: string;
+  /** "Motor inicial" o "Modelo campeón" (`null` en filas anteriores a que el
+   * backend registrara el origen). */
+  motor_origen: string | null;
+  operable: boolean | null;
 }
 
 export interface Historial {

@@ -39,6 +39,12 @@ export interface DecisionPresentacion {
   resultado: ResultadoPresentacion;
   probabilidad: ProbabilidadPresentacion | null;
   ventaja: VentajaPresentacion | null;
+  /** Motor que produjo ESTA decisión: "Motor inicial" o "Modelo campeón". */
+  motor_origen: string;
+  /** Estado del aprendizaje del sistema en general ("Validación en curso" /
+   * "Modelo campeón aprobado"). Es información secundaria: nunca sustituye a
+   * `resultado.codigo` como decisión mostrada. */
+  aprendizaje_estado: string;
   riesgo: NivelConTexto;
   calidad_datos: NivelConTexto;
   razones: string[];

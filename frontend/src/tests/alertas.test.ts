@@ -20,6 +20,8 @@ function decisionBase(sobrescrituras: Partial<DecisionPresentacion> = {}): Decis
     },
     probabilidad: { estimada_porcentaje: 64, mercado_porcentaje: 55, intervalo_texto: null },
     ventaja: null,
+    motor_origen: "Motor inicial",
+    aprendizaje_estado: "Validación en curso",
     riesgo: { nivel: "MEDIO", texto: "" },
     calidad_datos: { nivel: "BUENA", texto: "" },
     razones: [],

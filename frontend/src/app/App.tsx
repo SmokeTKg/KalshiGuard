@@ -1,83 +1,34 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+/** Raíz de la aplicación: proveedor de datos, encabezado, avisos y la vista
+ * activa.
+ *
+ * El sistema de alertas (detección de evaluación nueva, deduplicación, sonido
+ * y notificación del navegador) sigue viviendo en sus hooks originales; aquí
+ * solo se conecta su salida a la pila de avisos visuales.
+ */
 
-import { AlertaEvaluacion } from "../components/AlertaEvaluacion";
-import { ControlAlertas } from "../components/ControlAlertas";
-import { IconClock, IconShield } from "../components/icons";
-import { TEXTOS } from "../content/textos";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
+
+import { Encabezado } from "../components/Encabezado";
+import { PilaToasts } from "../components/PilaToasts";
 import { useAlertaNuevaEvaluacion } from "../hooks/useAlertaNuevaEvaluacion";
 import { useDecisionPresentation } from "../hooks/useDecisionPresentation";
 import { useEstadoSistema } from "../hooks/useEstadoSistema";
 import { useNotificacionesSistema } from "../hooks/useNotificacionesSistema";
 import { useSonidoAlerta } from "../hooks/useSonidoAlerta";
-import { PaginaHistorial } from "../pages/PaginaHistorial";
-import { PaginaPrincipal } from "../pages/PaginaPrincipal";
+import { useToasts } from "../hooks/useToasts";
+import { Historial } from "../pages/Historial";
+import { Inicio } from "../pages/Inicio";
+import type { Vista } from "../types/vista";
+import { esSenalOperable } from "../utils/alertas";
+import { formatearRestante, proximaEvaluacion } from "../utils/evaluacion";
+import { formatearHora, formatearPorcentaje } from "../utils/formato";
 
-const queryClient = new QueryClient();
-
-type Vista = "inicio" | "historial";
-
-function EstadoEncabezado() {
-  // Misma query que ya usa la página principal: TanStack Query la deduplica
-  // por clave, así que esto no genera ninguna solicitud de red adicional.
-  const { data: estado } = useEstadoSistema();
-  const [ahora, setAhora] = useState(() => new Date());
-
-  useEffect(() => {
-    const id = window.setInterval(() => setAhora(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const conectado = estado?.datos_actualizados ?? false;
-  const detalleConexion = estado
-    ? `${TEXTOS.kalshiConectado}: ${estado.kalshi_conectado ? "Sí" : "No"} · ${TEXTOS.binanceConectado}: ${estado.binance_conectado ? "Sí" : "No"}`
-    : undefined;
-
-  // La "próxima evaluación" tiene un único lugar principal: el resumen del
-  // mercado en la página principal (sección 4). El encabezado solo necesita
-  // la hora actual y el estado de conexión combinado, sin repetir el dato.
-  return (
-    <div className="app-header__status" title={detalleConexion}>
-      <span className={`app-header__dot ${conectado ? "app-header__dot--ok" : "app-header__dot--off"}`} />
-      <span className="app-header__status-text">
-        <IconClock />
-        {ahora.toLocaleTimeString("es")}
-      </span>
-    </div>
-  );
-}
-
-/** Compone el sistema de alertas completo (detección + sonido +
- * notificaciones). No renderiza nada por sí mismo — vive en `App`, por
- * encima de las páginas ruteadas, para que cambiar de sección o recargar la
- * página nunca repita la misma alerta (las mismas queries de TanStack Query
- * que ya usan las páginas, deduplicadas por clave). */
-function useSistemaDeAlertas() {
-  const { data: decision } = useDecisionPresentation();
-  const { data: estado } = useEstadoSistema();
-  const sonido = useSonidoAlerta();
-  const notificaciones = useNotificacionesSistema();
-
-  const { alerta, cerrarAlerta } = useAlertaNuevaEvaluacion({
-    decision,
-    minutosEsperados: estado?.evaluacion_minutos,
-    reproducirSonido: sonido.reproducir,
-    notificar: notificaciones.notificar,
-    permisoNotificaciones: notificaciones.permiso,
-  });
-
-  return {
-    alerta,
-    cerrarAlerta,
-    bloqueado: notificaciones.permiso === "denied",
-    silenciado: sonido.silenciado,
-    activar: () => {
-      sonido.activar();
-      notificaciones.solicitarPermiso();
-      sonido.alternarSilencio();
-    },
-  };
-}
+/** Un único cliente para toda la aplicación: así dos componentes que piden
+ * el mismo dato (por ejemplo la decisión actual, que usan el encabezado y la
+ * página de Inicio) comparten una sola petición. Se exporta para que las
+ * pruebas puedan vaciar su caché entre casos. */
+export const queryClient = new QueryClient();
 
 export function App() {
   return (
@@ -87,58 +38,86 @@ export function App() {
   );
 }
 
-/** Todo lo que depende de TanStack Query (incluido `useSistemaDeAlertas`)
- * debe vivir en un componente hijo de `QueryClientProvider`, nunca en `App`
- * mismo: los hooks se ejecutan en el árbol del componente que los llama, no
- * en el que renderiza el Provider como hijo JSX. */
+/** Todo lo que usa TanStack Query debe vivir en un hijo del proveedor: los
+ * hooks de un componente se ejecutan en el árbol de su padre, no dentro del
+ * proveedor que ese mismo componente devuelve como JSX. */
 function AppInterior() {
   const [vista, setVista] = useState<Vista>("inicio");
-  const alertas = useSistemaDeAlertas();
+  const { data: estado } = useEstadoSistema();
+  const { data: decision } = useDecisionPresentation();
+
+  const sonido = useSonidoAlerta();
+  const notificaciones = useNotificacionesSistema();
+  const { toasts, mostrar, cerrar } = useToasts();
+
+  const { alerta, cerrarAlerta } = useAlertaNuevaEvaluacion({
+    decision,
+    minutosEsperados: estado?.evaluacion_minutos,
+    reproducirSonido: sonido.reproducir,
+    notificar: notificaciones.notificar,
+    permisoNotificaciones: notificaciones.permiso,
+  });
+
+  // Reloj compartido por el encabezado y la cuenta atrás.
+  const [ahora, setAhora] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setAhora(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const minutos = estado?.evaluacion_minutos;
+  const cuentaAtras =
+    minutos && minutos.length > 0
+      ? formatearRestante(proximaEvaluacion(minutos, ahora).getTime() - ahora.getTime())
+      : null;
+
+  // Puente entre la detección de evaluaciones nuevas y los avisos visuales.
+  // La alerta se consume una sola vez: el hook ya garantiza que no se repita
+  // al recargar, al cambiar de vista ni por ticks de precio.
+  useEffect(() => {
+    if (!alerta) {
+      return;
+    }
+    const operable = esSenalOperable(alerta);
+    const confianza =
+      alerta.probabilidad?.estimada_porcentaje ?? alerta.probabilidad?.mercado_porcentaje ?? null;
+
+    mostrar({
+      codigo: alerta.resultado.codigo,
+      hora: formatearHora(alerta.actualizado_en),
+      motivo: alerta.resultado.resumen,
+      // Los avisos neutrales se quedan en lo esencial (decisión, hora,
+      // motivo); confianza y calidad solo acompañan a una señal operable.
+      confianza: operable && confianza !== null ? formatearPorcentaje(confianza) : null,
+      calidad: operable ? alerta.calidad_datos.nivel : null,
+      operable,
+    });
+    cerrarAlerta();
+  }, [alerta, mostrar, cerrarAlerta]);
+
+  const alternarAlertas = useCallback(() => {
+    sonido.activar();
+    notificaciones.solicitarPermiso();
+    sonido.alternarSilencio();
+  }, [sonido, notificaciones]);
 
   return (
     <>
-      <header className="app-header">
-        <div className="app-header__inner">
-          <div className="app-header__brand">
-            <span className="app-header__brand-icon">
-              <IconShield />
-            </span>
-            <span className="app-header__brand-text">
-              {TEXTOS.nombreApp}
-              <span className="app-header__subtitle">{TEXTOS.subtitulo}</span>
-            </span>
-          </div>
+      <Encabezado
+        vista={vista}
+        onCambiarVista={setVista}
+        hora={ahora.toLocaleTimeString("es")}
+        proximaEvaluacion={cuentaAtras}
+        alertas={{
+          silenciadas: sonido.silenciado,
+          bloqueadas: notificaciones.permiso === "denied",
+          onAlternar: alternarAlertas,
+        }}
+      />
 
-          <EstadoEncabezado />
+      <PilaToasts toasts={toasts} onCerrar={cerrar} />
 
-          <ControlAlertas
-            bloqueado={alertas.bloqueado}
-            silenciado={alertas.silenciado}
-            onClick={alertas.activar}
-          />
-
-          <nav className="app-nav">
-            <button
-              type="button"
-              className="app-nav__button"
-              onClick={() => setVista("inicio")}
-              aria-current={vista === "inicio"}
-            >
-              {TEXTOS.navInicio}
-            </button>
-            <button
-              type="button"
-              className="app-nav__button"
-              onClick={() => setVista("historial")}
-              aria-current={vista === "historial"}
-            >
-              {TEXTOS.navHistorial}
-            </button>
-          </nav>
-        </div>
-      </header>
-      {alertas.alerta && <AlertaEvaluacion decision={alertas.alerta} onCerrar={alertas.cerrarAlerta} />}
-      {vista === "inicio" ? <PaginaPrincipal /> : <PaginaHistorial />}
+      {vista === "inicio" ? <Inicio proximaEvaluacion={cuentaAtras} /> : <Historial />}
     </>
   );
 }
