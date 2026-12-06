@@ -1,4 +1,4 @@
-"""Entidades del dominio de interpretación de mercados (sección 7 del megaprompt).
+"""Entidades del dominio de interpretación de mercados (sección 7 de la especificación).
 
 Estos dataclasses son deliberadamente independientes de cualquier proveedor
 concreto: `RawMarketInput` es lo que un adaptador de Kalshi (fase 3) deberá

@@ -1,5 +1,5 @@
 """Pruebas de la reconstrucción del libro de órdenes de Binance (secciones 9.2 y
-10 del megaprompt): validación de secuencia, descarte de eventos antiguos,
+10 de la especificación): validación de secuencia, descarte de eventos antiguos,
 detección de huecos y resincronización.
 """
 

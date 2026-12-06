@@ -1,4 +1,4 @@
-"""`DecisionEngine` determinista (sección 29 del megaprompt).
+"""`DecisionEngine` determinista (sección 29 de la especificación).
 
 Sigue el orden de la "Pseudológica" de la sección 29 (mercado incompatible →
 faltan datos → sin modelo → riesgo alto → incertidumbre → ventaja →

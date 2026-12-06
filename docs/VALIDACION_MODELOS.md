@@ -3,7 +3,7 @@
 Documenta `backend/app/ml/` (`dataset.py`, `feature_keys.py`, `walk_forward.py`,
 `baselines.py`, `training_service.py`, `champion_model.py`) y
 `backend/scripts/train_model.py`. Implementa las secciones 20-24 del
-megaprompt.
+especificación.
 
 ## Objetivo predictivo (sección 20.1)
 

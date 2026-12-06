@@ -11,7 +11,7 @@ todavía).
 - **Fase 7** (`OutcomeResolver`, `app/services/outcome_resolver.py`): llama
   únicamente a `KalshiClient.get_market` (`GET /markets/{ticker}`) para
   obtener el resultado oficial de un mercado cerrado — nunca a Binance
-  (sección 31 del megaprompt: la resolución de resultados debe usar el
+  (sección 31 de la especificación: la resolución de resultados debe usar el
   resultado que Kalshi mismo declara, no una comprobación de precio
   independiente).
 - **Fase 8** (`app/ml/`, `backend/scripts/train_model.py`): introduce el

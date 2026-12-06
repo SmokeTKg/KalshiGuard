@@ -1,7 +1,7 @@
 """Enumeraciones internas del dominio (código en inglés, nunca visible al usuario).
 
 La traducción a español vive exclusivamente en `app.presentation.spanish_dictionary`
-(sección 34 del megaprompt). Ningún miembro de estos enums debe filtrarse a una
+(sección 34 de la especificación). Ningún miembro de estos enums debe filtrarse a una
 respuesta de la API pública sin pasar por el diccionario.
 """
 

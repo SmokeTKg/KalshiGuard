@@ -1,6 +1,6 @@
 # Variables (fase 5)
 
-Documenta `backend/app/features/`, que implementa las secciones 16-19 del megaprompt y las orquesta en un único vector versionado (`FeatureVector`, sección 14.8) mediante `feature_vector_builder.build_feature_vector`.
+Documenta `backend/app/features/`, que implementa las secciones 16-19 de la especificación y las orquesta en un único vector versionado (`FeatureVector`, sección 14.8) mediante `feature_vector_builder.build_feature_vector`.
 
 ## Principio de diseño: prevención de fuga temporal explícita
 

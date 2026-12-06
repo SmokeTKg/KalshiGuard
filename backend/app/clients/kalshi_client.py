@@ -3,7 +3,7 @@
 Deliberadamente NO incluye un método de libro de órdenes: `GET
 /markets/{ticker}/orderbook` exige autenticación (`KALSHI-ACCESS-KEY` /
 `-SIGNATURE` / `-TIMESTAMP`), verificado contra la documentación oficial
-vigente en `docs.kalshi.com` el 2026-07-22. La sección 9.1 del megaprompt es
+vigente en `docs.kalshi.com` el 2026-07-22. La sección 9.1 de la especificación es
 explícita: "No uses endpoints privados." KalshiGuard usa en su lugar el mejor
 precio de compra/venta y su tamaño (`yes_bid_dollars`, `yes_ask_dollars`,
 `yes_bid_size_fp`, `yes_ask_size_fp`, etc.), que sí forman parte de la

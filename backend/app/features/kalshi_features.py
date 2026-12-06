@@ -1,4 +1,4 @@
-"""Variables de mercado de Kalshi (sección 18 del megaprompt).
+"""Variables de mercado de Kalshi (sección 18 de la especificación).
 
 Limitación real (ver `docs/LIMITACIONES.md`): Kalshi no expone el libro de
 órdenes completo sin autenticación, así que la "profundidad" aquí es de un

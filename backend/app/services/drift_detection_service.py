@@ -1,4 +1,4 @@
-"""`DriftDetectionService` (sección 25 del megaprompt).
+"""`DriftDetectionService` (sección 25 de la especificación).
 
 Observa un subconjunto deliberado y honesto de las once señales que lista la
 sección 25 — las que se pueden calcular hoy con datos ya persistidos, sin

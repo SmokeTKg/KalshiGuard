@@ -4,9 +4,9 @@ Estado del repositorio al iniciar: vacío (sin archivos previos). Este documento
 
 ## 0. Alcance y advertencia de tamaño
 
-Esta especificación (el "megaprompt") describe un sistema completo de grado producción: ingesta en tiempo real de dos proveedores externos, un intérprete semántico de reglas de mercado, un pipeline de features con más de 60 variables, modelos calibrados con validación walk-forward, un registro campeón/retador, detección de deriva, un servicio de presentación que aísla toda la lógica del frontend, una interfaz 100% en español con pruebas de idioma y de solo-lectura, Docker, CI, y ~25 documentos.
+Esta especificación (la "especificación") describe un sistema completo de grado producción: ingesta en tiempo real de dos proveedores externos, un intérprete semántico de reglas de mercado, un pipeline de features con más de 60 variables, modelos calibrados con validación walk-forward, un registro campeón/retador, detección de deriva, un servicio de presentación que aísla toda la lógica del frontend, una interfaz 100% en español con pruebas de idioma y de solo-lectura, Docker, CI, y ~25 documentos.
 
-Esto no es construible de forma completa y verificada en una sola sesión. Se construye por fases, en el orden indicado en la sección 68 del megaprompt, y cada fase deja el repositorio en un estado ejecutable y probado antes de avanzar. No se simulan integraciones reales: cuando una fase depende de una API externa no verificada todavía, el estado se marca explícitamente como "implementado, no verificado contra producción" en vez de afirmarse como funcional.
+Esto no es construible de forma completa y verificada en una sola sesión. Se construye por fases, en el orden indicado en la sección 68 de la especificación, y cada fase deja el repositorio en un estado ejecutable y probado antes de avanzar. No se simulan integraciones reales: cuando una fase depende de una API externa no verificada todavía, el estado se marca explícitamente como "implementado, no verificado contra producción" en vez de afirmarse como funcional.
 
 ## 1. Decisiones arquitectónicas iniciales
 
@@ -27,7 +27,7 @@ Esto no es construible de forma completa y verificada en una sola sesión. Se co
 
 Kalshi expone endpoints públicos de solo lectura (mercados, libro de órdenes, velas) sin necesidad de una cuenta autenticada para los datos de mercado agregados; esto se verificará contra la documentación oficial vigente antes de implementar `clients/kalshi_client.py` (fase 3) y se documentará la fecha de verificación en `docs/FUENTES_DE_DATOS.md`. Si en la verificación resultara que un endpoint necesario exige autenticación, se usará únicamente una clave de API de **solo lectura** proporcionada por el usuario a través de variables de entorno — nunca una clave de ejecución de órdenes — y se documentará explícitamente. No se solicitará ni se manejará ninguna clave privada de trading.
 
-## 3. Fases (sección 68 del megaprompt)
+## 3. Fases (sección 68 de la especificación)
 
 Cada fase termina con: verificación ejecutable, actualización de este documento, y un resumen en la conversación.
 
@@ -66,7 +66,7 @@ Construido y verificado localmente:
 - Docker Compose y Dockerfiles escritos y revisados por inspección; **no verificados** porque Docker no está disponible en este entorno de desarrollo — pendiente de verificación en un entorno con Docker.
 - Documentación: `README.md`, `README_ES.md`, `docs/ARQUITECTURA.md`, `docs/DECISIONES_ARQUITECTONICAS.md`, `docs/PRIVACIDAD.md`, `READ_ONLY_AUDIT.md`, `docs/AUDITORIA_SOLO_LECTURA.md`, `CHANGELOG.md`.
 
-No construido todavía (por diseño, no por omisión): cualquier tabla de dominio real, `MarketDirectionInterpreter`, clientes de Kalshi/Binance, variables, modelos, motor de decisión. Estas llegan en las fases 2 a 9 según el orden de la sección 68 del megaprompt.
+No construido todavía (por diseño, no por omisión): cualquier tabla de dominio real, `MarketDirectionInterpreter`, clientes de Kalshi/Binance, variables, modelos, motor de decisión. Estas llegan en las fases 2 a 9 según el orden de la sección 68 de la especificación.
 
 Repositorio git inicializado localmente; commit de la fase 1 creado a solicitud explícita del usuario.
 

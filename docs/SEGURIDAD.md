@@ -1,6 +1,6 @@
 # Seguridad (fase 10)
 
-Estado real, verificado, de cada punto de la sección 41 del megaprompt. No es
+Estado real, verificado, de cada punto de la sección 41 de la especificación. No es
 una lista de aspiraciones: cada afirmación aquí apunta al archivo concreto que
 la implementa, o explica honestamente por qué un punto no aplica a
 KalshiGuard.

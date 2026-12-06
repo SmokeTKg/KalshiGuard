@@ -1,6 +1,6 @@
 # Interpretación de mercados
 
-Documenta `MarketDirectionInterpreter` (`backend/app/domain/market_direction_interpreter.py`), el componente central de la sección 7 del megaprompt. Su trabajo es convertir los metadatos crudos de un mercado (`RawMarketInput`) en una representación semántica normalizada (`NormalizedMarket`) que el resto del sistema pueda usar sin volver a leer texto libre.
+Documenta `MarketDirectionInterpreter` (`backend/app/domain/market_direction_interpreter.py`), el componente central de la sección 7 de la especificación. Su trabajo es convertir los metadatos crudos de un mercado (`RawMarketInput`) en una representación semántica normalizada (`NormalizedMarket`) que el resto del sistema pueda usar sin volver a leer texto libre.
 
 ## Qué recibe
 

@@ -1,7 +1,7 @@
 # Deriva y operación
 
 Este documento se dividió en la fase 10 en los dos archivos que exige la
-sección 48 del megaprompt, para que cada uno tenga un único nombre canónico y
+sección 48 de la especificación, para que cada uno tenga un único nombre canónico y
 no queden dos fuentes de verdad divergiendo con el tiempo:
 
 - [`docs/DERIVA.md`](DERIVA.md) — las cuatro señales de deriva, cómo se

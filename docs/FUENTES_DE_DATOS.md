@@ -19,7 +19,7 @@ Base de producción: `https://external-api.kalshi.com/trade-api/v2` (host recome
 
 `GET /markets/{ticker}/orderbook` **exige autenticación** (encabezados `KALSHI-ACCESS-KEY`, `KALSHI-ACCESS-SIGNATURE`, `KALSHI-ACCESS-TIMESTAMP`), verificado directamente contra `docs.kalshi.com` el 2026-07-22. Igual ocurre con **toda** la API de WebSocket de Kalshi, incluidos canales nominalmente "públicos" como `ticker` o `trade`: la conexión exige las mismas cabeceras firmadas.
 
-La sección 9.1 del megaprompt es explícita: *"No uses endpoints privados."* y la sección 4.1: *"Los clientes de datos deben limitarse a: Solicitudes públicas de lectura."* Por lo tanto:
+La sección 9.1 de la especificación es explícita: *"No uses endpoints privados."* y la sección 4.1: *"Los clientes de datos deben limitarse a: Solicitudes públicas de lectura."* Por lo tanto:
 
 - `KalshiClient` no define ningún método de libro de órdenes (verificado por una prueba automática en `test_read_only_guard.py`).
 - No existe un cliente WebSocket de Kalshi.

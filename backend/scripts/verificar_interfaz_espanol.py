@@ -1,5 +1,5 @@
 """Verifica que la interfaz de KalshiGuard sea consistentemente en español
-(sección 47 del megaprompt).
+(sección 47 de la especificación).
 
 Es un escaneo estático de texto, complementario a las pruebas de la sección
 45.2 que ya comprueban el DOM renderizado (`frontend/src/tests/*.test.tsx`,

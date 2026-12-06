@@ -3,7 +3,7 @@
 Documenta `backend/app/services/drift_detection_service.py`,
 `backend/app/models/drift_event.py` y
 `backend/app/repositories/drift_event_repository.py`. Implementa la sección
-25 del megaprompt. Para cómo la deriva afecta la operación diaria del sistema
+25 de la especificación. Para cómo la deriva afecta la operación diaria del sistema
 (reentrenamiento, reversión, alertas), ver [`docs/OPERACION.md`](OPERACION.md).
 
 ## Señales de deriva observadas (`DriftDetectionService`)

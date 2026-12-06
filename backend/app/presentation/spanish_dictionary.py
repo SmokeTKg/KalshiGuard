@@ -1,4 +1,4 @@
-"""Diccionario central de textos visibles en español (sección 34 del megaprompt).
+"""Diccionario central de textos visibles en español (sección 34 de la especificación).
 
 Ningún texto visible al usuario debe construirse fuera de este módulo (o de
 `ExplanationService`, que reutiliza estas mismas tablas). Esto permite una única

@@ -14,7 +14,7 @@ Según la descripción disponible, aquel experimento:
 - Observaba el libro de órdenes en busca de concentraciones grandes de compra o venta ("paredes").
 - Emitía señales cuando una pared superaba una distancia o tamaño fijo predefinido.
 
-La única idea que se conserva conceptualmente en KalshiGuard es la de observar concentraciones de liquidez en el libro de órdenes como una señal candidata. Esa idea se reconstruye de forma independiente como un **baseline determinista** (`WallPressureBaseline`, sección 17 del megaprompt), nunca como una copia del código anterior, y siempre etiquetado explícitamente como un comparador, no como el modelo principal del sistema.
+La única idea que se conserva conceptualmente en KalshiGuard es la de observar concentraciones de liquidez en el libro de órdenes como una señal candidata. Esa idea se reconstruye de forma independiente como un **baseline determinista** (`WallPressureBaseline`, sección 17 de la especificación), nunca como una copia del código anterior, y siempre etiquetado explícitamente como un comparador, no como el modelo principal del sistema.
 
 ## Limitaciones de aquel enfoque
 

@@ -1,4 +1,4 @@
-"""`MarketDirectionInterpreter` (sección 7 del megaprompt).
+"""`MarketDirectionInterpreter` (sección 7 de la especificación).
 
 Convierte los metadatos crudos de un mercado (`RawMarketInput`) en una
 representación semántica normalizada (`NormalizedMarket`). Nunca decide una

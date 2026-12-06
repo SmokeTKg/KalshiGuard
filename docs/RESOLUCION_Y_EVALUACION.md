@@ -3,7 +3,7 @@
 Documenta `backend/app/services/outcome_resolver.py`,
 `app/domain/outcome_classification.py`, `app/services/evaluation_metrics_service.py`,
 y las extensiones de `api/decisions.py` para el historial y las métricas.
-Implementa las secciones 14.13, 31 y 38 del megaprompt.
+Implementa las secciones 14.13, 31 y 38 de la especificación.
 
 ## Principio de diseño: la fuente de verdad es Kalshi, nunca Binance
 

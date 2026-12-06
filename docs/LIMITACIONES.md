@@ -4,7 +4,7 @@ Se amplía al final de cada fase. Solo describe limitaciones reales del código 
 
 ## Kalshi: sin libro de órdenes completo (fase 3)
 
-`GET /markets/{ticker}/orderbook` exige autenticación, y toda la API de WebSocket de Kalshi exige autenticación incluso para datos nominalmente públicos. La sección 9.1 del megaprompt prohíbe usar endpoints privados, así que KalshiGuard nunca los usa. En su lugar, usa el mejor precio de compra/venta y su tamaño (`yes_bid_dollars`, `yes_ask_dollars`, `yes_bid_size_fp`, `yes_ask_size_fp`), disponibles en la respuesta pública de `GET /markets`.
+`GET /markets/{ticker}/orderbook` exige autenticación, y toda la API de WebSocket de Kalshi exige autenticación incluso para datos nominalmente públicos. La sección 9.1 de la especificación prohíbe usar endpoints privados, así que KalshiGuard nunca los usa. En su lugar, usa el mejor precio de compra/venta y su tamaño (`yes_bid_dollars`, `yes_ask_dollars`, `yes_bid_size_fp`, `yes_ask_size_fp`), disponibles en la respuesta pública de `GET /markets`.
 
 **Consecuencia práctica**: las variables de "profundidad total del libro" y "pendiente del libro" (sección 18) no podrán calcularse con múltiples niveles de precio para Kalshi como sí se hará para Binance; se calcularán con la profundidad de un solo nivel (mejor bid/ask). Esto se documentará explícitamente donde corresponda cuando se implementen esas variables (fase 5), y `DataQualityService` (fase 4) deberá tenerlo en cuenta al evaluar la calidad de la señal de liquidez de Kalshi.
 

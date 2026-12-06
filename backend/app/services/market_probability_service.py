@@ -1,4 +1,4 @@
-"""`MarketProbabilityService` (sección 27 del megaprompt).
+"""`MarketProbabilityService` (sección 27 de la especificación).
 
 Estima la probabilidad implícita de un mercado de Kalshi y el coste efectivo
 de entrar en cada lado, a partir de la única información pública disponible

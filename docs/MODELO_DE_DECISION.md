@@ -1,6 +1,6 @@
 # Modelo de decisión (fase 6)
 
-Documenta `backend/app/services/probability_service.py`, `market_probability_service.py`, `risk_assessment_service.py`, `decision_engine.py` y `decision_orchestrator.py`, además de `presentation/decision_presentation_service.py` y `presentation/reason_texts.py`. Implementa las secciones 24, 27, 29 y 32 del megaprompt.
+Documenta `backend/app/services/probability_service.py`, `market_probability_service.py`, `risk_assessment_service.py`, `decision_engine.py` y `decision_orchestrator.py`, además de `presentation/decision_presentation_service.py` y `presentation/reason_texts.py`. Implementa las secciones 24, 27, 29 y 32 de la especificación.
 
 ## Principio de diseño: sin modelo, ninguna señal
 

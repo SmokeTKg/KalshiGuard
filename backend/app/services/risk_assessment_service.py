@@ -1,4 +1,4 @@
-"""`RiskAssessmentService` (sección 28 del megaprompt).
+"""`RiskAssessmentService` (sección 28 de la especificación).
 
 Produce un nivel cerrado (`BAJO`/`MEDIO`/`ALTO`), nunca una recomendación de
 tamaño monetario (sección 28: "no calcules cuánto dinero apostar"). Por

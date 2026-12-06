@@ -1,5 +1,5 @@
 """Pruebas de MarketDirectionInterpreter con múltiples formulaciones de mercado
-(sección 7 del megaprompt: "Incluye pruebas unitarias para múltiples
+(sección 7 de la especificación: "Incluye pruebas unitarias para múltiples
 formulaciones.").
 """
 

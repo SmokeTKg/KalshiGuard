@@ -20,8 +20,8 @@ frontend/playwright-report/
 frontend/test-results/
 *.tsbuildinfo
 
-# Claude Code local session settings (machine/session-specific, not project source)
-.claude/settings.local.json
+# Local tooling settings
+.claude/
 
 # Env / secrets
 .env

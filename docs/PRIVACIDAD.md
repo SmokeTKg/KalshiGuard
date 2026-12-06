@@ -1,6 +1,6 @@
 # Privacidad
 
-KalshiGuard no necesita información personal para cumplir su función (sección 58 del megaprompt).
+KalshiGuard no necesita información personal para cumplir su función (sección 58 de la especificación).
 
 ## Qué no se recopila
 

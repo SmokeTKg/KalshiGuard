@@ -1,4 +1,4 @@
-"""`DataQualityService` (sección 15 del megaprompt).
+"""`DataQualityService` (sección 15 de la especificación).
 
 Evalúa la calidad de los datos disponibles para un mercado en un instante
 dado y devuelve un nivel cerrado (`BUENA`/`ACEPTABLE`/`INSUFICIENTE`) más la

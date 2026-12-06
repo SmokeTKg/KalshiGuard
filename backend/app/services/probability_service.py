@@ -1,4 +1,4 @@
-"""`ProbabilityService` (sección 26 del megaprompt).
+"""`ProbabilityService` (sección 26 de la especificación).
 
 Mientras no haya un modelo `CHAMPION` promovido en el registro (sección 24,
 fase 8: `app/ml/champion_model.py::load_champion_model` es quien decide esto

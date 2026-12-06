@@ -14,7 +14,7 @@ clase positiva en sus probabilidades crudas. La calibración corrige eso
 **después** de reponderar, ajustando la probabilidad final sobre las
 etiquetas reales sin reponderar, para que un valor de "0.7" reportado
 signifique de verdad "más o menos el 70 % de las veces esto termina en SÍ" —
-sección 21.4 del megaprompt.
+sección 21.4 de la especificación.
 
 ## Implementación (`app/ml/training_service.py`)
 

@@ -1,4 +1,4 @@
-"""`DecisionPresentationService` (sección 32 del megaprompt).
+"""`DecisionPresentationService` (sección 32 de la especificación).
 
 Único punto que produce el objeto que llega al frontend. La interfaz nunca
 debe calcular probabilidades, ventaja, riesgo, ni acceder a variables o

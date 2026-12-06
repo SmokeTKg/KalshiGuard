@@ -3,7 +3,7 @@
 `UTCDateTime` envuelve `DateTime(timezone=True)` y garantiza ida y vuelta en
 UTC sin importar el motor de base de datos. SQLite no conserva el
 desplazamiento de zona horaria al leer de vuelta un valor (lo devuelve como un
-`datetime` naive), a diferencia de PostgreSQL. La sección 9.3 del megaprompt
+`datetime` naive), a diferencia de PostgreSQL. La sección 9.3 de la especificación
 exige que "todo el sistema interno use UTC"; este tipo hace esa garantía
 explícita en la capa de persistencia en vez de dejar que cada consumidor (aquí
 la fase 5, y las fases 6-9 más adelante) tenga que recordar normalizar

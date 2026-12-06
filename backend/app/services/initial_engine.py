@@ -13,7 +13,7 @@ PUNTUACIÓN (documentada y reproducible):
    (ya calculado en `app/features/cross_features.py`): la probabilidad de que
    el precio de Bitcoin supere el umbral del mercado al cierre, bajo un
    paseo aleatorio log-normal SIN DERIVA, calibrado con la volatilidad
-   realmente observada (sección 19 del megaprompt original). No asume que
+   realmente observada (sección 19 de la especificación original). No asume que
    Bitcoin tienda a subir o bajar — sin ninguna otra evidencia, converge a
    0.5 según qué tan lejos esté el precio del umbral respecto a la
    volatilidad y el tiempo restante. Esto es lo que evita cualquier sesgo

@@ -1,5 +1,5 @@
 """Traducción entre la dirección esperada de Bitcoin y el lado favorecido de un
-mercado de Kalshi (sección 8 del megaprompt).
+mercado de Kalshi (sección 8 de la especificación).
 
 Esta traducción se deriva exclusivamente de la representación semántica
 normalizada (`NormalizedMarket`), nunca de palabras sueltas del título. Para

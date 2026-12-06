@@ -8,7 +8,7 @@ regenerated at the end of Phase 4 (persistence and ingestion), Phase 3
 
 - **Phase 7** (`OutcomeResolver`, `app/services/outcome_resolver.py`): calls
   only `KalshiClient.get_market` (`GET /markets/{ticker}`) to fetch the
-  official result of a closed market — never Binance (megaprompt section
+  official result of a closed market — never Binance (especificación section
   31: outcome resolution must use Kalshi's own declared result, not an
   independent price check).
 - **Phase 8** (`app/ml/`, `backend/scripts/train_model.py`): introduces the

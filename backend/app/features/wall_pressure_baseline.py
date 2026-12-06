@@ -1,4 +1,4 @@
-"""Baseline conceptual de paredes del libro de órdenes (sección 17 del megaprompt).
+"""Baseline conceptual de paredes del libro de órdenes (sección 17 de la especificación).
 
 Reconstrucción propia e independiente, inspirada únicamente en la idea general
 del experimento anterior (ver `docs/CONTEXTO_BOT_ANTERIOR.md`): en vez de una
